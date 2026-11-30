@@ -67,7 +67,10 @@
         return implode(' ', $points);
     };
 
-    $pricePerGb = $package->data_gb > 0 ? (float) $package->price / $package->data_gb : null;
+    // What THIS buyer pays: a wholesale account («حساب جملة») sees the wholesale price, the normal one crossed out
+    $shownPrice = $package->priceFor(auth()->user());
+    $isWholesalePrice = $shownPrice < (float) $package->price;
+    $pricePerGb = $package->data_gb > 0 ? $shownPrice / $package->data_gb : null;
 
     // «🎁 عرض»: the package stays in its category and its card says so everywhere (strip, frame, price)
     $isOffer = (bool) $package->is_offer;
@@ -187,12 +190,19 @@
         <div class="mt-auto pt-4">
             <div class="pt-4 border-t border-dashed border-slate-200 flex items-end justify-between gap-3">
                 <div>
-                    @if($isOffer)
+                    @if($isWholesalePrice)
+                        <div class="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-black text-teal-700 ring-1 ring-teal-100">🏷️ {{ __('messages.sim_wholesale_price') }}</div>
+                    @elseif($isOffer)
                         <div class="inline-flex items-center gap-1 rounded-full bg-pink-50 px-2 py-0.5 text-[11px] font-black text-pink-600 ring-1 ring-pink-100">🎁 {{ __('messages.sim_offer_price') }}</div>
                     @else
                         <div class="text-[11px] font-bold text-slate-400">{{ __('messages.sim_price') }}</div>
                     @endif
-                    <div class="text-2xl font-black leading-tight {{ $isOffer ? 'text-pink-600' : 'text-slate-900' }}"><span dir="ltr">{{ \App\Models\SimPackage::formatPrice($package->price) }} <span class="text-base font-extrabold {{ $isOffer ? 'text-pink-400' : 'text-slate-500' }}">₺</span></span></div>
+                    <div class="flex items-baseline gap-2">
+                        <div class="text-2xl font-black leading-tight {{ $isWholesalePrice ? 'text-teal-700' : ($isOffer ? 'text-pink-600' : 'text-slate-900') }}"><span dir="ltr">{{ \App\Models\SimPackage::formatPrice($shownPrice) }} <span class="text-base font-extrabold {{ $isWholesalePrice ? 'text-teal-500' : ($isOffer ? 'text-pink-400' : 'text-slate-500') }}">₺</span></span></div>
+                        @if($isWholesalePrice)
+                            <span class="text-sm font-bold text-slate-400 line-through decoration-2 decoration-rose-400/70" dir="ltr" title="{{ __('messages.sim_normal_price') }}">{{ \App\Models\SimPackage::formatPrice($package->price) }} ₺</span>
+                        @endif
+                    </div>
                     @if($pricePerGb !== null && $package->data_gb > 1)
                         <div class="text-[11px] font-bold text-slate-400 mt-0.5">{{ __('messages.sim_price_per_gb', ['price' => \App\Models\SimPackage::formatPrice(round($pricePerGb))]) }}</div>
                     @endif

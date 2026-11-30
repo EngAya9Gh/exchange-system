@@ -36,7 +36,7 @@
                 str_ends_with($tab, '_esim') => __('messages.sim_tab_hint_esim'),
                 default => __('messages.sim_tab_hint_physical'),
             };
-            $catMinPrice = $catPackages->min('price');
+            $catMinPrice = $catPackages->map(fn ($p) => $p->priceFor(auth()->user()))->min(); // wholesale accounts: their price
             $catOffers = $catPackages->where('is_offer', true)->count();
             $catHidden = $catPackages->where('is_active', false)->count();
             $catUnlinked = $catPackages->filter(fn ($p) => $p->is_active && !$p->isApiReady())->count();

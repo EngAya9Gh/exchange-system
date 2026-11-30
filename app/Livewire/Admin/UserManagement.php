@@ -30,6 +30,8 @@ class UserManagement extends Component
     public float $balance_limit = 0.0;
     // Special Vodafone Cash rate (TRY → EGP); empty = the general rate
     public string $custom_vodafone_rate = '';
+    // «حساب جملة»: sees and pays each SIM package's wholesale price
+    public bool $is_wholesale = false;
 
     // Partner API (other systems order SIM packages with this account's balance)
     public bool $api_enabled = false;
@@ -80,6 +82,7 @@ class UserManagement extends Component
         $this->has_unlimited_balance = (bool) $user->has_unlimited_balance;
         $this->balance_limit = (float) $user->balance_limit;
         $this->custom_vodafone_rate = $user->hasCustomVodafoneRate() ? static::formatRate((float) $user->custom_vodafone_rate) : '';
+        $this->is_wholesale = (bool) $user->is_wholesale;
         $this->api_enabled = (bool) $user->api_enabled;
         $this->api_allowed_ips = (string) $user->api_allowed_ips;
         $this->newApiToken = null;
@@ -135,6 +138,7 @@ class UserManagement extends Component
             'two_factor_enabled' => $this->two_factor_enabled,
             'api_enabled' => $this->api_enabled,
             'api_allowed_ips' => trim($this->api_allowed_ips) ?: null,
+            'is_wholesale' => $this->is_wholesale,
         ];
 
         // Special rate: fixed until changed by hand. Saving it records today's general rate,
@@ -206,6 +210,17 @@ class UserManagement extends Component
 
         $this->showFormModal = false;
         $this->resetForm();
+    }
+
+    /** «🏷️ جملة» in the users list: one click switches the customer to wholesale package prices, or back. */
+    public function toggleWholesale(int $id): void
+    {
+        $admin = auth()->user();
+        abort_unless($admin && ($admin->can('manage_users') || $admin->hasRole('Super Admin')), 403);
+
+        $user = User::findOrFail($id);
+        $user->update(['is_wholesale' => !$user->is_wholesale]);
+        session()->flash('success', __($user->is_wholesale ? 'messages.wholesale_turned_on' : 'messages.wholesale_turned_off', ['name' => $user->name]));
     }
 
     public function toggleStatus(int $id): void
@@ -310,7 +325,7 @@ class UserManagement extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingUserId', 'name', 'username', 'email', 'phone', 'password', 'balance', 'has_unlimited_balance', 'balance_limit', 'custom_vodafone_rate', 'api_enabled', 'api_allowed_ips', 'newApiToken', 'role', 'is_active', 'two_factor_enabled', 'receives_telegram_alerts']);
+        $this->reset(['editingUserId', 'name', 'username', 'email', 'phone', 'password', 'balance', 'has_unlimited_balance', 'balance_limit', 'custom_vodafone_rate', 'is_wholesale', 'api_enabled', 'api_allowed_ips', 'newApiToken', 'role', 'is_active', 'two_factor_enabled', 'receives_telegram_alerts']);
         $this->resetValidation();
         $this->role = 'Customer';
     }

@@ -44,7 +44,12 @@
                 {{ __('messages.sim_choose_package') }}
                 @include('livewire.sim.partials.supplier-balance')
             </h3>
-            @include('livewire.sim.partials.offers-filter', ['count' => $offerPackages->count(), 'on' => $offersOnly])
+            <div class="flex flex-wrap items-center gap-2">
+                @if($isWholesale)
+                    <span class="inline-flex items-center gap-1.5 rounded-2xl bg-teal-50 border-2 border-teal-200 px-3 py-2 text-sm font-black text-teal-700" title="{{ __('messages.sim_wholesale_account_hint') }}">🏷️ {{ __('messages.sim_wholesale_account_on') }}</span>
+                @endif
+                @include('livewire.sim.partials.offers-filter', ['count' => $offerPackages->count(), 'on' => $offersOnly])
+            </div>
         </div>
 
         {{-- One card per category (Turkey, fast, eSIM, Europe…), never mixing physical SIMs and eSIMs --}}
@@ -118,7 +123,7 @@
                 x-data
                 @submit.prevent="Swal.fire({
                     title: @js(__('messages.sim_confirm_title')),
-                    text: @js(__('messages.sim_confirm_text', ['package' => $selectedPackage->localized_name, 'price' => SimPackage::formatPrice($selectedPackage->price), 'phone' => '__PHONE__'])).replace('__PHONE__', (v => {
+                    text: @js(__('messages.sim_confirm_text', ['package' => $selectedPackage->localized_name, 'price' => SimPackage::formatPrice($selectedPackage->priceFor(auth()->user())), 'phone' => '__PHONE__'])).replace('__PHONE__', (v => {
                         @if($selectedPackage->isEsim())
                             return v || '-';
                         @else
@@ -222,11 +227,11 @@
                             @if($isExemptFromCharge)
                                 {{ __('messages.sim_admin_no_charge') }}
                             @else
-                                {{ __('messages.sim_will_be_deducted', ['amount' => SimPackage::formatPrice($selectedPackage->price)]) }}
+                                {{ __('messages.sim_will_be_deducted', ['amount' => SimPackage::formatPrice($selectedPackage->priceFor(auth()->user()))]) }}
                             @endif
                         </div>
                     </div>
-                    <div class="text-2xl font-black text-primary-600 shrink-0" dir="ltr">{{ SimPackage::formatPrice($selectedPackage->price) }} ₺</div>
+                    <div class="text-2xl font-black text-primary-600 shrink-0" dir="ltr">{{ SimPackage::formatPrice($selectedPackage->priceFor(auth()->user())) }} ₺</div>
                 </div>
 
                 <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">

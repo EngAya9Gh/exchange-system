@@ -21,6 +21,8 @@ class PackagesManager extends Component
     public $dataGb = '';
     public $validityDays = 30;
     public $price = '';
+    // What «حساب جملة» customers pay ('' = no wholesale price: they pay the normal one)
+    public $wholesalePrice = '';
     public string $nameAr = '';
     public string $nameTr = '';
     public string $descriptionAr = '';
@@ -67,6 +69,11 @@ class PackagesManager extends Component
             'dataGb' => ['required', 'integer', 'min:1', 'max:10000'],
             'validityDays' => ['required', 'integer', 'min:1', 'max:3650'],
             'price' => ['required', 'numeric', 'min:1', 'max:1000000'],
+            'wholesalePrice' => ['nullable', 'numeric', 'min:1', 'max:1000000', function (string $attribute, mixed $value, \Closure $fail) {
+                if (is_numeric($value) && is_numeric($this->price) && (float) $value > (float) $this->price) {
+                    $fail(__('messages.sim_wholesale_above_price'));
+                }
+            }],
             'nameAr' => ['nullable', 'string', 'max:255'],
             'nameTr' => ['nullable', 'string', 'max:255'],
             'descriptionAr' => ['nullable', 'string', 'max:1000'],
@@ -110,6 +117,7 @@ class PackagesManager extends Component
             'dataGb' => __('messages.sim_data_gb'),
             'validityDays' => __('messages.sim_validity_days'),
             'price' => __('messages.sim_price'),
+            'wholesalePrice' => __('messages.sim_wholesale_price'),
             'nameAr' => __('messages.sim_name_ar'),
             'nameTr' => __('messages.sim_name_tr'),
             'descriptionAr' => __('messages.sim_description_ar'),
@@ -155,6 +163,7 @@ class PackagesManager extends Component
         $this->dataGb = $package->data_gb;
         $this->validityDays = $package->validity_days;
         $this->price = (float) $package->price;
+        $this->wholesalePrice = $package->wholesale_price !== null ? (float) $package->wholesale_price : '';
         $this->nameAr = $package->name_ar;
         $this->nameTr = $package->name_tr;
         $this->descriptionAr = (string) $package->description_ar;
@@ -211,6 +220,7 @@ class PackagesManager extends Component
             'data_gb' => (int) $this->dataGb,
             'validity_days' => (int) $this->validityDays,
             'price' => round((float) $this->price, 2),
+            'wholesale_price' => is_numeric($this->wholesalePrice) ? round((float) $this->wholesalePrice, 2) : null,
             'name_ar' => trim($this->nameAr) !== '' ? trim($this->nameAr) : $generated['name_ar'],
             'name_tr' => trim($this->nameTr) !== '' ? trim($this->nameTr) : $generated['name_tr'],
             'description_ar' => trim($this->descriptionAr) ?: null,
@@ -334,6 +344,27 @@ class PackagesManager extends Component
         return null;
     }
 
+    /**
+     * Linked suppliers whose listed cost is above the wholesale price in the form: supplier => cost.
+     * (Owner's list 2026-11-30: 20 GB wholesale 330 against telekomtl's 349.)
+     */
+    protected function wholesaleBelowCost(): array
+    {
+        if (!is_numeric($this->wholesalePrice)) {
+            return [];
+        }
+
+        $below = [];
+        foreach (['kontor86' => [$this->apiTip, $this->apiCode], 'telekomtl' => [$this->tkTip, $this->tkCode]] as $supplier => [$tip, $code]) {
+            $cost = $code !== '' ? (SimPackage::findSupplierProduct($supplier, $tip, $code)['cost'] ?? null) : null;
+            if ($cost !== null && (float) $this->wholesalePrice < (float) $cost) {
+                $below[$supplier] = (float) $cost;
+            }
+        }
+
+        return $below;
+    }
+
     /** Moves that code to the automatic-loading fields; a HIZLI product also makes the package «⚡ سريع». */
     public function useSupplierCodeAsKey(): void
     {
@@ -401,7 +432,7 @@ class PackagesManager extends Component
     {
         $this->resetValidation();
         $this->reset([
-            'editingId', 'region', 'simType', 'networkName', 'dataGb', 'validityDays', 'price',
+            'editingId', 'region', 'simType', 'networkName', 'dataGb', 'validityDays', 'price', 'wholesalePrice',
             'nameAr', 'nameTr', 'descriptionAr', 'descriptionTr', 'supplierCode', 'apiOperator', 'apiTip', 'apiCode', 'tkOperator', 'tkTip', 'tkCode', 'preferredSupplier', 'pickKontor', 'pickTk', 'isActive', 'sortOrder', 'badge', 'isFast', 'isOffer',
         ]);
     }
@@ -425,6 +456,7 @@ class PackagesManager extends Component
                 })()])->all()
                 : [],
             'supplierCodeProduct' => $this->showForm ? $this->supplierCodeProduct() : null,
+            'wholesaleBelowCost' => $this->showForm ? $this->wholesaleBelowCost() : [],
             'catalogue' => [
                 'kontor86' => collect(SimPackage::supplierProducts('kontor86'))->groupBy('group'),
                 'telekomtl' => collect(SimPackage::supplierProducts('telekomtl'))->groupBy('group'),

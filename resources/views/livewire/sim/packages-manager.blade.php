@@ -112,7 +112,12 @@
                                         </span>
                                         <div class="text-xs text-slate-500 mt-1" dir="ltr">{{ $package->data_gb }} GB · {{ $package->validity_days }}d</div>
                                     </td>
-                                    <td class="px-4 py-3 font-black text-primary-600 whitespace-nowrap" dir="ltr">{{ SimPackage::formatPrice($package->price) }} ₺</td>
+                                    <td class="px-4 py-3 font-black text-primary-600 whitespace-nowrap" dir="ltr">
+                                        {{ SimPackage::formatPrice($package->price) }} ₺
+                                        @if($package->wholesale_price !== null)
+                                            <div class="mt-1 w-fit rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-black text-teal-700 ring-1 ring-teal-100" title="{{ __('messages.sim_wholesale_price') }}">🏷️ {{ SimPackage::formatPrice($package->wholesale_price) }} ₺</div>
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-3 text-xs whitespace-nowrap">
                                         <div class="font-mono text-slate-500" dir="ltr">{{ $package->supplier_code ?: '—' }}</div>
                                         @if($package->isApiReady())
@@ -228,6 +233,16 @@
                             <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_price') }} (₺)</label>
                             <input type="number" min="1" step="0.01" dir="ltr" wire:model="price" class="{{ $inputClass }} font-bold">
                             @error('price') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                        </div>
+                        {{-- «حساب جملة» customers pay this instead (empty = the normal price) --}}
+                        <div>
+                            <label class="block text-xs font-bold text-teal-800 mb-1.5">🏷️ {{ __('messages.sim_wholesale_price') }} (₺)</label>
+                            <input type="number" min="1" step="0.01" dir="ltr" wire:model.live.debounce.500ms="wholesalePrice" placeholder="{{ __('messages.sim_wholesale_price_none') }}" class="{{ $inputClass }} font-bold text-teal-700 border-teal-200 focus:border-teal-500 focus:ring-teal-500">
+                            <p class="text-[11px] text-slate-400 mt-1">{{ __('messages.sim_wholesale_price_hint') }}</p>
+                            @foreach($wholesaleBelowCost as $belowSupplier => $belowCost)
+                                <p class="text-[11px] font-bold text-rose-600 mt-1">⚠️ {{ __('messages.sim_wholesale_below_cost', ['supplier' => $belowSupplier, 'cost' => SimPackage::formatPrice($belowCost), 'amount' => SimPackage::formatPrice($belowCost - (float) $wholesalePrice)]) }}</p>
+                            @endforeach
+                            @error('wholesalePrice') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_sort_order') }}</label>

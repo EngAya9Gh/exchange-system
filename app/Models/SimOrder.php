@@ -32,6 +32,7 @@ class SimOrder extends Model
         'sim_type',
         'network_name',
         'price',
+        'wholesale',
         'charged_amount',
         'phone_number',
         'customer_name',
@@ -58,6 +59,7 @@ class SimOrder extends Model
         'api_cost' => 'decimal:2',
         'api_checked_at' => 'datetime',
         'api_supplier_forced' => 'boolean',
+        'wholesale' => 'boolean',
     ];
 
     protected static function booted(): void

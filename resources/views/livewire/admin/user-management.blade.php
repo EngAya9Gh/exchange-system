@@ -103,6 +103,13 @@
                             @if($user->api_enabled && $user->hasApiToken())
                                 <span class="inline-flex items-center rounded-full bg-slate-800 text-white px-2 py-0.5 text-[10px] font-black align-middle" title="{{ __('messages.api_section_title') }}">🔌 API</span>
                             @endif
+                            <div class="mt-1">
+                                <button type="button" wire:click="toggleWholesale({{ $user->id }})" aria-pressed="{{ $user->is_wholesale ? 'true' : 'false' }}"
+                                    title="{{ $user->is_wholesale ? __('messages.wholesale_turn_off') : __('messages.wholesale_turn_on') }}"
+                                    class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black transition {{ $user->is_wholesale ? 'bg-teal-600 text-white hover:bg-teal-700' : 'bg-white border border-teal-200 text-teal-700 hover:bg-teal-50' }}">
+                                    🏷️ {{ $user->is_wholesale ? __('messages.wholesale_badge') : __('messages.wholesale_turn_on') }}
+                                </button>
+                            </div>
                             @if($user->hasCustomVodafoneRate())
                                 @php $needsReview = $user->customVodafoneRateNeedsReview($generalVodafoneRate); @endphp
                                 <div class="mt-1">
@@ -250,6 +257,15 @@
                             @endif
                             <x-input-error :messages="$errors->get('custom_vodafone_rate')" class="mt-2" />
                         </div>
+
+                        {{-- «حساب جملة»: same account and screens, only the SIM package prices change --}}
+                        <label wire:key="field-wholesale" class="mt-2 flex items-start gap-3 cursor-pointer select-none bg-teal-50/70 p-3 rounded-lg border border-teal-100">
+                            <input type="checkbox" wire:model="is_wholesale" class="mt-0.5 rounded border-teal-300 text-teal-600 focus:ring-teal-500 w-5 h-5">
+                            <span>
+                                <span class="block text-sm font-black text-teal-800">🏷️ {{ __('messages.wholesale_label') }}</span>
+                                <span class="block text-[11px] text-slate-500 mt-0.5 leading-relaxed">{{ __('messages.wholesale_hint') }}</span>
+                            </span>
+                        </label>
 
                         {{-- Partner API: other systems order SIM packages with this account's balance --}}
                         @if($editingUser)

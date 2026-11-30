@@ -60,7 +60,7 @@ class SimOrderService
             // Lock the user row so two simultaneous orders can't both pass the balance check
             $buyer = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $isExempt = $this->isExemptFromCharge($buyer);
-            $price = (float) $package->price;
+            $price = $package->priceFor($buyer); // «حساب جملة»: the package's wholesale price
 
             if (!$isExempt) {
                 $availableCredit = $buyer->has_unlimited_balance
@@ -81,6 +81,7 @@ class SimOrderService
                 'sim_type' => $package->sim_type,
                 'network_name' => $package->network_name,
                 'price' => $price,
+                'wholesale' => $package->isWholesaleFor($buyer),
                 'charged_amount' => $isExempt ? 0 : $price,
                 'phone_number' => $phoneNumber,
                 'customer_name' => $customerName ?: null,

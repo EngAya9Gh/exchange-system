@@ -42,6 +42,7 @@ class User extends Authenticatable
         'balance_limit',
         // Special Vodafone Cash rate (see customVodafoneRate*)
         'custom_vodafone_rate',
+        'is_wholesale',
         'custom_vodafone_rate_base',
         'custom_vodafone_rate_reviewed_at',
         // Partner API (the key itself is set only through issueApiToken())
@@ -81,6 +82,7 @@ class User extends Authenticatable
             'has_unlimited_balance' => 'boolean',
             'balance_limit' => 'decimal:2',
             'custom_vodafone_rate' => 'decimal:5',
+            'is_wholesale' => 'boolean',
             'custom_vodafone_rate_base' => 'decimal:5',
             'custom_vodafone_rate_reviewed_at' => 'datetime',
             'api_enabled' => 'boolean',

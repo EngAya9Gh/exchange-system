@@ -253,6 +253,7 @@ class BuyPackage extends Component
                 ->sortBy(fn (SimPackage $p) => array_search($p->tabKey(), SimPackage::TABS, true))->values(),
             'selectedPackage' => $this->selectedPackageId ? $packages->firstWhere('id', $this->selectedPackageId) : null,
             'isExemptFromCharge' => app(SimOrderService::class)->isExemptFromCharge($user),
+            'isWholesale' => (bool) $user->is_wholesale,
             'supplierBalances' => $this->supplierBalances(),
             // "⚡ instant loading" chip on packages sent automatically through kontor86
             // Suppliers sending orders right now (a package with a key at one of them loads automatically)

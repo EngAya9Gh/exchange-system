@@ -58,6 +58,7 @@ class SimPackage extends Model
         'badge',
         'is_fast',
         'is_offer',
+        'wholesale_price',
     ];
 
     protected $casts = [
@@ -67,6 +68,7 @@ class SimPackage extends Model
         'is_active' => 'boolean',
         'is_fast' => 'boolean',
         'is_offer' => 'boolean',
+        'wholesale_price' => 'decimal:2',
         'sort_order' => 'integer',
     ];
 
@@ -94,6 +96,26 @@ class SimPackage extends Model
     public function getLocalizedDescriptionAttribute(): ?string
     {
         return app()->getLocale() === 'ar' ? $this->description_ar : $this->description_tr;
+    }
+
+    /**
+     * What this buyer pays: a wholesale account («حساب جملة») pays the package's wholesale price when it has one
+     * (never more than the normal price); everyone else, and packages without one, pay the normal price.
+     */
+    public function priceFor(?User $buyer): float
+    {
+        $price = (float) $this->price;
+        if (!$buyer?->is_wholesale || $this->wholesale_price === null || (float) $this->wholesale_price <= 0) {
+            return $price;
+        }
+
+        return min($price, (float) $this->wholesale_price);
+    }
+
+    /** True when this buyer gets the wholesale price on this package */
+    public function isWholesaleFor(?User $buyer): bool
+    {
+        return $this->priceFor($buyer) < (float) $this->price;
     }
 
     public function isEsim(): bool

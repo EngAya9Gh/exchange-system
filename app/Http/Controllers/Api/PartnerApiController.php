@@ -30,8 +30,9 @@ class PartnerApiController extends Controller
     }
 
     /** GET /api/v1/packages */
-    public function packages(): JsonResponse
+    public function packages(Request $request): JsonResponse
     {
+        $partner = $request->user();
         $packages = SimPackage::active()->ordered()->get()->map(fn (SimPackage $p) => [
             'id' => $p->id,
             'name_ar' => $p->name_ar,
@@ -41,7 +42,7 @@ class PartnerApiController extends Controller
             'network' => $p->network_name,
             'data_gb' => $p->data_gb,
             'validity_days' => $p->validity_days,
-            'price' => (float) $p->price,
+            'price' => $p->priceFor($partner), // a wholesale account sees (and pays) its wholesale price
             'currency' => 'TRY',
             'phone_format' => $p->isEsim() ? '5XXXXXXXXX' : '50XXXXXXXX',
         ])->values();

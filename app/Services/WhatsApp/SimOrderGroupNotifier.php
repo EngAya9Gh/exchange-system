@@ -126,7 +126,7 @@ class SimOrderGroupNotifier
             '',
             '👤 *' . ($order->user->name ?? '-') . '*',
             '```' . $order->phone_number . '```',
-            '💰 ' . $t('sim_balance_value') . ': *' . SimPackage::formatPrice($order->price) . ' ₺*',
+            '💰 ' . $t('sim_balance_value') . ': *' . SimPackage::formatPrice($order->price) . ' ₺*' . ($order->wholesale ? ' (' . $t('sim_group_wholesale_price') . ')' : ''),
             '📦 ' . $this->shortPackageName($order),
         ];
 
