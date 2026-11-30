@@ -181,234 +181,305 @@
         @endforeach
     </div>
 
-    {{-- Add / edit modal --}}
+    {{-- Add / edit dialog: fixed header (title, summary, tabs) and footer (save), only the middle scrolls,
+         so nothing is cut off however long the form gets --}}
     @if($showForm)
-        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-start sm:items-center justify-center p-4 overflow-y-auto" wire:key="sim-package-form">
-            <div class="bg-white rounded-3xl shadow-xl w-full max-w-2xl p-6 sm:p-8 my-8" @keydown.escape.window="$wire.cancel()">
-                <h3 class="text-lg font-black text-slate-800 mb-6">
-                    {{ $editingId ? __('messages.sim_edit_package') : __('messages.sim_add_package') }}
-                </h3>
+        @php
+            $formTabs = [
+                'basic' => '📦 ' . __('messages.sim_form_tab_basic'),
+                'pricing' => '💰 ' . __('messages.sim_form_tab_pricing'),
+                'suppliers' => '🔌 ' . __('messages.sim_form_tab_suppliers'),
+            ];
+            $formSummary = array_filter([
+                $region === SimPackage::REGION_EUROPE ? __('messages.sim_region_europe') : __('messages.sim_region_local'),
+                $simType === SimPackage::TYPE_ESIM ? __('messages.sim_type_esim') : __('messages.sim_type_physical'),
+                trim($networkName) ?: null,
+                is_numeric($dataGb) ? $dataGb . ' GB' : null,
+                is_numeric($validityDays) ? $validityDays . ' ' . __('messages.sim_days_short') : null,
+                is_numeric($price) ? SimPackage::formatPrice($price) . ' ₺' : null,
+            ]);
+        @endphp
+        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" wire:key="sim-package-form">
+            <div class="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-xl flex flex-col max-h-[100dvh] sm:max-h-[calc(100dvh-2rem)]"
+                role="dialog" aria-modal="true" aria-labelledby="sim-package-form-title" @keydown.escape.window="$wire.cancel()">
+                <form wire:submit="save" class="flex flex-col min-h-0 flex-1" x-data="{ tab: @entangle('formTab') }">
 
-                <form wire:submit="save" class="space-y-5">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_region') }}</label>
-                            <select wire:model="region" class="{{ $inputClass }}">
-                                <option value="{{ SimPackage::REGION_LOCAL }}">{{ __('messages.sim_region_local') }}</option>
-                                <option value="{{ SimPackage::REGION_EUROPE }}">{{ __('messages.sim_region_europe') }}</option>
-                            </select>
-                            @error('region') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                    {{-- Header --}}
+                    <div class="shrink-0 px-5 sm:px-7 pt-5 sm:pt-6 border-b border-slate-100">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <h3 id="sim-package-form-title" class="text-lg font-black text-slate-800">
+                                    {{ $editingId ? __('messages.sim_edit_package') : __('messages.sim_add_package') }}
+                                </h3>
+                                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-500">
+                                    @foreach($formSummary as $summaryPart)
+                                        <span class="rounded-full bg-slate-100 px-2 py-0.5" @if(preg_match('/[A-Za-z0-9]/', $summaryPart)) dir="ltr" @endif>{{ $summaryPart }}</span>
+                                    @endforeach
+                                    @if($isFast)<span class="rounded-full bg-orange-100 text-orange-700 px-2 py-0.5">⚡ {{ __('messages.sim_fast_ribbon') }}</span>@endif
+                                    @if($isOffer)<span class="rounded-full bg-pink-100 text-pink-700 px-2 py-0.5">🎁 {{ __('messages.sim_offer_ribbon') }}</span>@endif
+                                </div>
+                            </div>
+                            <button type="button" wire:click="cancel" aria-label="{{ __('messages.sim_cancel') }}"
+                                class="shrink-0 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+                            </button>
                         </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_type') }}</label>
-                            <select wire:model="simType" class="{{ $inputClass }}">
-                                <option value="{{ SimPackage::TYPE_PHYSICAL }}">{{ __('messages.sim_type_physical') }}</option>
-                                <option value="{{ SimPackage::TYPE_ESIM }}">{{ __('messages.sim_type_esim') }}</option>
-                            </select>
-                            @error('simType') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_network') }}</label>
-                            <input type="text" dir="ltr" wire:model="networkName" maxlength="100" list="sim-known-networks"
-                                placeholder="Tele CARD" class="{{ $inputClass }} font-bold">
-                            <datalist id="sim-known-networks">
-                                @foreach($knownNetworks as $network)
-                                    <option value="{{ $network }}"></option>
-                                @endforeach
-                            </datalist>
-                            <p class="text-[11px] text-slate-400 mt-1">{{ __('messages.sim_network_hint') }}</p>
-                            @error('networkName') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_data_gb') }}</label>
-                            <input type="number" min="1" step="1" dir="ltr" wire:model="dataGb" class="{{ $inputClass }}">
-                            @error('dataGb') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_validity_days') }}</label>
-                            <input type="number" min="1" step="1" dir="ltr" wire:model="validityDays" class="{{ $inputClass }}">
-                            @error('validityDays') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_price') }} (₺)</label>
-                            <input type="number" min="1" step="0.01" dir="ltr" wire:model="price" class="{{ $inputClass }} font-bold">
-                            @error('price') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                        {{-- «حساب جملة» customers pay this instead (empty = the normal price) --}}
-                        <div>
-                            <label class="block text-xs font-bold text-teal-800 mb-1.5">🏷️ {{ __('messages.sim_wholesale_price') }} (₺)</label>
-                            <input type="number" min="1" step="0.01" dir="ltr" wire:model.live.debounce.500ms="wholesalePrice" placeholder="{{ __('messages.sim_wholesale_price_none') }}" class="{{ $inputClass }} font-bold text-teal-700 border-teal-200 focus:border-teal-500 focus:ring-teal-500">
-                            <p class="text-[11px] text-slate-400 mt-1">{{ __('messages.sim_wholesale_price_hint') }}</p>
-                            @foreach($wholesaleBelowCost as $belowSupplier => $belowCost)
-                                <p class="text-[11px] font-bold text-rose-600 mt-1">⚠️ {{ __('messages.sim_wholesale_below_cost', ['supplier' => $belowSupplier, 'cost' => SimPackage::formatPrice($belowCost), 'amount' => SimPackage::formatPrice($belowCost - (float) $wholesalePrice)]) }}</p>
-                            @endforeach
-                            @error('wholesalePrice') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_sort_order') }}</label>
-                            <input type="number" min="0" step="1" dir="ltr" wire:model="sortOrder" class="{{ $inputClass }}">
-                            @error('sortOrder') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                    </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_name_ar') }}</label>
-                            <input type="text" dir="rtl" wire:model="nameAr" maxlength="255" class="{{ $inputClass }}">
-                            @error('nameAr') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_name_tr') }}</label>
-                            <input type="text" dir="ltr" wire:model="nameTr" maxlength="255" class="{{ $inputClass }}">
-                            @error('nameTr') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                        <p class="sm:col-span-2 text-[11px] text-slate-400 -mt-2">{{ __('messages.sim_names_autofill_hint') }}</p>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_description_ar') }}</label>
-                            <textarea dir="rtl" rows="3" wire:model="descriptionAr" maxlength="1000" class="{{ $inputClass }}"></textarea>
-                            @error('descriptionAr') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_description_tr') }}</label>
-                            <textarea dir="ltr" rows="3" wire:model="descriptionTr" maxlength="1000" class="{{ $inputClass }}"></textarea>
-                            @error('descriptionTr') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_supplier_code') }}</label>
-                            <input type="text" dir="ltr" wire:model.live.debounce.500ms="supplierCode" maxlength="255" placeholder="FİZİKSEL Turkiye_5gb_30gun" class="{{ $inputClass }} font-mono">
-                            <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">{{ __('messages.sim_supplier_code_hint') }}</p>
-                            @error('supplierCode') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                        </div>
-                        <label class="flex items-center gap-3 cursor-pointer select-none py-2">
-                            <input type="checkbox" wire:model="isActive" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500 w-5 h-5">
-                            <span class="text-sm font-bold text-slate-700">{{ __('messages.sim_active_for_sale') }}</span>
-                        </label>
-                        {{-- An API code typed in the note field above: it is never sent, so offer to move it --}}
-                        @if($supplierCodeProduct)
-                            <div class="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <span>⚠️ {{ __('messages.sim_supplier_code_is_api', ['code' => $supplierCodeProduct['code'], 'product' => $supplierCodeProduct['name'], 'supplier' => $supplierCodeProduct['supplier']]) }}</span>
-                                <button type="button" wire:click="useSupplierCodeAsKey" class="shrink-0 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-black transition">
-                                    {{ __('messages.sim_supplier_code_move') }}
+                        <div class="mt-4 flex gap-1 -mb-px overflow-x-auto" role="tablist">
+                            @foreach($formTabs as $tabKey => $tabLabel)
+                                @php $tabHasError = $errors->hasAny(\App\Livewire\Sim\PackagesManager::FORM_TABS[$tabKey]); @endphp
+                                <button type="button" role="tab" @click="tab = '{{ $tabKey }}'" :aria-selected="tab === '{{ $tabKey }}'"
+                                    :class="tab === '{{ $tabKey }}' ? 'border-primary-600 text-primary-700 bg-primary-50/60' : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'"
+                                    class="relative shrink-0 whitespace-nowrap rounded-t-xl border-b-2 px-3 sm:px-4 py-2.5 text-sm font-black transition">
+                                    {{ $tabLabel }}
+                                    @if($tabHasError)
+                                        <span class="absolute top-1.5 end-1 w-2 h-2 rounded-full bg-rose-500" title="{{ __('messages.sim_form_tab_has_error') }}"></span>
+                                    @endif
                                 </button>
-                            </div>
-                        @endif
-                    </div>
-
-                    {{-- «⚡ سريع · Hızlı»: own card colors, linked only to kontor86 HIZLI FİZİKSEL products --}}
-                    <label class="flex items-start gap-3 cursor-pointer select-none rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-3">
-                        <input type="checkbox" wire:model.live="isFast" class="mt-0.5 rounded border-amber-300 text-orange-500 focus:ring-orange-400 w-5 h-5">
-                        <span>
-                            <span class="block text-sm font-black text-orange-800">⚡ {{ __('messages.sim_fast_package') }}</span>
-                            <span class="block text-[11px] text-orange-700/80 mt-0.5 leading-relaxed">{{ __('messages.sim_fast_package_hint') }}</span>
-                        </span>
-                    </label>
-
-                    {{-- «🎁 العروض»: grouped in the offers card instead of its usual category --}}
-                    <label class="flex items-start gap-3 cursor-pointer select-none rounded-2xl border border-pink-200 bg-gradient-to-r from-pink-50 to-rose-50 p-3">
-                        <input type="checkbox" wire:model="isOffer" class="mt-0.5 rounded border-pink-300 text-pink-500 focus:ring-pink-400 w-5 h-5">
-                        <span>
-                            <span class="block text-sm font-black text-pink-800">🎁 {{ __('messages.sim_is_offer') }}</span>
-                            <span class="block text-[11px] text-pink-700/80 mt-0.5 leading-relaxed">{{ __('messages.sim_is_offer_hint') }}</span>
-                        </span>
-                    </label>
-
-                    {{-- Colored label on the package card --}}
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 mb-2">{{ __('messages.sim_badge') }}</label>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <label class="cursor-pointer rounded-full ring-2 ring-transparent ring-offset-2 has-[:checked]:ring-slate-800 transition">
-                                <input type="radio" wire:model="badge" value="" class="sr-only">
-                                <span class="inline-flex items-center rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold px-2.5 py-1">{{ __('messages.sim_badge_none') }}</span>
-                            </label>
-                            @foreach(SimPackage::BADGES as $badgeKey)
-                                <label class="cursor-pointer rounded-full ring-2 ring-transparent ring-offset-2 has-[:checked]:ring-slate-800 transition">
-                                    <input type="radio" wire:model="badge" value="{{ $badgeKey }}" class="sr-only">
-                                    @include('livewire.sim.partials.package-badge', ['badge' => $badgeKey])
-                                </label>
                             @endforeach
                         </div>
-                        <p class="text-[11px] text-slate-400 mt-2">{{ __('messages.sim_badge_hint') }}</p>
-                        @error('badge') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
                     </div>
 
-                    {{-- How to fill in the supplier fields (open for a new package) --}}
-                    @include('livewire.sim.partials.package-link-guide', ['open' => !$editingId])
+                    {{-- Body: the only part that scrolls --}}
+                    <div class="flex-1 min-h-0 overflow-y-auto px-5 sm:px-7 py-5">
 
-                    {{-- Automatic loading: one key (operator / tip / code) per supplier --}}
-                    <div class="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4">
-                        <div class="text-sm font-black text-indigo-900">🤖 {{ __('messages.sim_api_section') }}</div>
-                        <p class="text-[11px] text-indigo-700/80 mt-1 mb-3 leading-relaxed">{{ __('messages.sim_api_section_hint') }}</p>
-                        <div class="flex flex-wrap items-baseline gap-x-2 mb-1.5">
-                            <span class="text-[11px] font-black text-indigo-900" dir="ltr">kontor86</span>
-                            <span class="text-[10px] text-indigo-700/80">{{ __('messages.sim_api_kontor_hint') }}</span>
-                        </div>
-                        @include('livewire.sim.partials.supplier-product-picker', ['supplier' => 'kontor86', 'pickModel' => 'pickKontor', 'groups' => $catalogue['kontor86'], 'tip' => $apiTip, 'code' => $apiCode, 'price' => $price, 'suggestion' => $suggestions['kontor86'] ?? null])
-                        <div class="grid grid-cols-3 gap-3 mt-2" dir="ltr">
-                            <div>
-                                <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_operator') }}</label>
-                                <input type="text" wire:model="apiOperator" maxlength="30" placeholder="operator" class="{{ $inputClass }} font-mono">
+                        {{-- 📦 The package --}}
+                        <div x-show="tab === 'basic'" @if($formTab !== 'basic') style="display: none" @endif class="space-y-5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_region') }}</label>
+                                    <select wire:model="region" class="{{ $inputClass }}">
+                                        <option value="{{ SimPackage::REGION_LOCAL }}">{{ __('messages.sim_region_local') }}</option>
+                                        <option value="{{ SimPackage::REGION_EUROPE }}">{{ __('messages.sim_region_europe') }}</option>
+                                    </select>
+                                    @error('region') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_type') }}</label>
+                                    <select wire:model="simType" class="{{ $inputClass }}">
+                                        <option value="{{ SimPackage::TYPE_PHYSICAL }}">{{ __('messages.sim_type_physical') }}</option>
+                                        <option value="{{ SimPackage::TYPE_ESIM }}">{{ __('messages.sim_type_esim') }}</option>
+                                    </select>
+                                    @error('simType') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_network') }}</label>
+                                    <input type="text" dir="ltr" wire:model="networkName" maxlength="100" list="sim-known-networks"
+                                        placeholder="Tele CARD" class="{{ $inputClass }} font-bold">
+                                    <datalist id="sim-known-networks">
+                                        @foreach($knownNetworks as $network)
+                                            <option value="{{ $network }}"></option>
+                                        @endforeach
+                                    </datalist>
+                                    <p class="text-[11px] text-slate-400 mt-1">{{ __('messages.sim_network_hint') }}</p>
+                                    @error('networkName') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_data_gb') }}</label>
+                                    <input type="number" min="1" step="1" dir="ltr" wire:model="dataGb" class="{{ $inputClass }}">
+                                    @error('dataGb') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_validity_days') }}</label>
+                                    <input type="number" min="1" step="1" dir="ltr" wire:model="validityDays" class="{{ $inputClass }}">
+                                    @error('validityDays') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
                             </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_tip') }}</label>
-                                <input type="text" wire:model="apiTip" maxlength="30" placeholder="tip" class="{{ $inputClass }} font-mono">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_code') }}</label>
-                                <input type="text" wire:model="apiCode" maxlength="30" placeholder="API" class="{{ $inputClass }} font-mono">
-                            </div>
-                        </div>
-                        @error('apiOperator') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
-                        @error('apiTip') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
-                        @error('apiCode') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
 
-                        <div class="flex flex-wrap items-baseline gap-x-2 mt-4 mb-1.5">
-                            <span class="text-[11px] font-black text-teal-800" dir="ltr">telekomtl</span>
-                            <span class="text-[10px] text-teal-700/80">{{ __('messages.sim_api_telekomtl_hint') }}</span>
-                        </div>
-                        @include('livewire.sim.partials.supplier-product-picker', ['supplier' => 'telekomtl', 'pickModel' => 'pickTk', 'groups' => $catalogue['telekomtl'], 'tip' => $tkTip, 'code' => $tkCode, 'price' => $price, 'suggestion' => $suggestions['telekomtl'] ?? null])
-                        <div class="grid grid-cols-3 gap-3 mt-2" dir="ltr">
-                            <div>
-                                <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_operator') }}</label>
-                                <input type="text" wire:model="tkOperator" maxlength="30" placeholder="operator" class="{{ $inputClass }} font-mono">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_tip') }}</label>
-                                <input type="text" wire:model="tkTip" maxlength="30" placeholder="tip" class="{{ $inputClass }} font-mono">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_code') }}</label>
-                                <input type="text" wire:model="tkCode" maxlength="30" placeholder="API" class="{{ $inputClass }} font-mono">
-                            </div>
-                        </div>
-                        @error('tkOperator') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
-                        @error('tkTip') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
-                        @error('tkCode') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
+                            {{-- «⚡ سريع · Hızlı»: own card colors, linked only to kontor86 HIZLI FİZİKSEL products --}}
+                            <label class="flex items-start gap-3 cursor-pointer select-none rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-3">
+                                <input type="checkbox" wire:model.live="isFast" class="mt-0.5 rounded border-amber-300 text-orange-500 focus:ring-orange-400 w-5 h-5">
+                                <span>
+                                    <span class="block text-sm font-black text-orange-800">⚡ {{ __('messages.sim_fast_package') }}</span>
+                                    <span class="block text-[11px] text-orange-700/80 mt-0.5 leading-relaxed">{{ __('messages.sim_fast_package_hint') }}</span>
+                                </span>
+                            </label>
 
-                        <div class="mt-4">
-                            <label class="block text-[11px] font-black text-indigo-900 mb-1">{{ __('messages.sim_preferred_supplier') }}</label>
-                            <select wire:model="preferredSupplier" class="{{ $inputClass }}">
-                                <option value="">{{ __('messages.sim_preferred_supplier_default', ['supplier' => \App\Services\KontorApiService::primarySupplier()]) }}</option>
-                                @foreach(\App\Services\KontorApiService::SUPPLIERS as $supplierOption)
-                                    <option value="{{ $supplierOption }}">{{ $supplierOption }}</option>
-                                @endforeach
-                            </select>
-                            <p class="text-[11px] text-indigo-700/80 mt-1">{{ __('messages.sim_preferred_supplier_hint') }}</p>
-                            @error('preferredSupplier') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_name_ar') }}</label>
+                                    <input type="text" dir="rtl" wire:model="nameAr" maxlength="255" class="{{ $inputClass }}">
+                                    @error('nameAr') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_name_tr') }}</label>
+                                    <input type="text" dir="ltr" wire:model="nameTr" maxlength="255" class="{{ $inputClass }}">
+                                    @error('nameTr') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
+                                <p class="sm:col-span-2 text-[11px] text-slate-400 -mt-2">{{ __('messages.sim_names_autofill_hint') }}</p>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_description_ar') }}</label>
+                                    <textarea dir="rtl" rows="2" wire:model="descriptionAr" maxlength="1000" class="{{ $inputClass }}"></textarea>
+                                    @error('descriptionAr') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_description_tr') }}</label>
+                                    <textarea dir="ltr" rows="2" wire:model="descriptionTr" maxlength="1000" class="{{ $inputClass }}"></textarea>
+                                    @error('descriptionTr') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- 💰 Price, wholesale price, offer, label, on sale --}}
+                        <div x-show="tab === 'pricing'" @if($formTab !== 'pricing') style="display: none" @endif class="space-y-5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_price') }} (₺)</label>
+                                    <input type="number" min="1" step="0.01" dir="ltr" wire:model="price" class="{{ $inputClass }} font-bold">
+                                    @error('price') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
+                                {{-- «حساب جملة» customers pay this instead (empty = the normal price) --}}
+                                <div>
+                                    <label class="block text-xs font-bold text-teal-800 mb-1.5">🏷️ {{ __('messages.sim_wholesale_price') }} (₺)</label>
+                                    <input type="number" min="1" step="0.01" dir="ltr" wire:model.live.debounce.500ms="wholesalePrice" placeholder="{{ __('messages.sim_wholesale_price_none') }}" class="{{ $inputClass }} font-bold text-teal-700 border-teal-200 focus:border-teal-500 focus:ring-teal-500">
+                                    <p class="text-[11px] text-slate-400 mt-1">{{ __('messages.sim_wholesale_price_hint') }}</p>
+                                    @foreach($wholesaleBelowCost as $belowSupplier => $belowCost)
+                                        <p class="text-[11px] font-bold text-rose-600 mt-1">⚠️ {{ __('messages.sim_wholesale_below_cost', ['supplier' => $belowSupplier, 'cost' => SimPackage::formatPrice($belowCost), 'amount' => SimPackage::formatPrice($belowCost - (float) $wholesalePrice)]) }}</p>
+                                    @endforeach
+                                    @error('wholesalePrice') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
+                            </div>
+
+                            {{-- «🎁 عرض»: shown on its card, listed by the offers filter --}}
+                            <label class="flex items-start gap-3 cursor-pointer select-none rounded-2xl border border-pink-200 bg-gradient-to-r from-pink-50 to-rose-50 p-3">
+                                <input type="checkbox" wire:model.live="isOffer" class="mt-0.5 rounded border-pink-300 text-pink-500 focus:ring-pink-400 w-5 h-5">
+                                <span>
+                                    <span class="block text-sm font-black text-pink-800">🎁 {{ __('messages.sim_is_offer') }}</span>
+                                    <span class="block text-[11px] text-pink-700/80 mt-0.5 leading-relaxed">{{ __('messages.sim_is_offer_hint') }}</span>
+                                </span>
+                            </label>
+
+                            {{-- Colored label on the package card --}}
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-2">{{ __('messages.sim_badge') }}</label>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <label class="cursor-pointer rounded-full ring-2 ring-transparent ring-offset-2 has-[:checked]:ring-slate-800 transition">
+                                        <input type="radio" wire:model="badge" value="" class="sr-only">
+                                        <span class="inline-flex items-center rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold px-2.5 py-1">{{ __('messages.sim_badge_none') }}</span>
+                                    </label>
+                                    @foreach(SimPackage::BADGES as $badgeKey)
+                                        <label class="cursor-pointer rounded-full ring-2 ring-transparent ring-offset-2 has-[:checked]:ring-slate-800 transition">
+                                            <input type="radio" wire:model="badge" value="{{ $badgeKey }}" class="sr-only">
+                                            @include('livewire.sim.partials.package-badge', ['badge' => $badgeKey])
+                                        </label>
+                                    @endforeach
+                                </div>
+                                <p class="text-[11px] text-slate-400 mt-2">{{ __('messages.sim_badge_hint') }}</p>
+                                @error('badge') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                                <label class="flex items-center gap-3 cursor-pointer select-none rounded-xl border border-slate-200 px-3 py-2.5">
+                                    <input type="checkbox" wire:model="isActive" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500 w-5 h-5">
+                                    <span class="text-sm font-bold text-slate-700">{{ __('messages.sim_active_for_sale') }}</span>
+                                </label>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_sort_order') }}</label>
+                                    <input type="number" min="0" step="1" dir="ltr" wire:model="sortOrder" class="{{ $inputClass }}">
+                                    @error('sortOrder') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- 🔌 Supplier links --}}
+                        <div x-show="tab === 'suppliers'" @if($formTab !== 'suppliers') style="display: none" @endif class="space-y-5">
+                            {{-- How to fill in the supplier fields (open for a new package) --}}
+                            @include('livewire.sim.partials.package-link-guide', ['open' => !$editingId])
+
+                            {{-- Automatic loading: one key (operator / tip / code) per supplier --}}
+                            <div class="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4">
+                                <div class="text-sm font-black text-indigo-900">🤖 {{ __('messages.sim_api_section') }}</div>
+                                <p class="text-[11px] text-indigo-700/80 mt-1 mb-3 leading-relaxed">{{ __('messages.sim_api_section_hint') }}</p>
+                                <div class="flex flex-wrap items-baseline gap-x-2 mb-1.5">
+                                    <span class="text-[11px] font-black text-indigo-900" dir="ltr">kontor86</span>
+                                    <span class="text-[10px] text-indigo-700/80">{{ __('messages.sim_api_kontor_hint') }}</span>
+                                </div>
+                                @include('livewire.sim.partials.supplier-product-picker', ['supplier' => 'kontor86', 'pickModel' => 'pickKontor', 'groups' => $catalogue['kontor86'], 'tip' => $apiTip, 'code' => $apiCode, 'price' => $price, 'suggestion' => $suggestions['kontor86'] ?? null])
+                                <div class="grid grid-cols-3 gap-3 mt-2" dir="ltr">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_operator') }}</label>
+                                        <input type="text" wire:model="apiOperator" maxlength="30" placeholder="operator" class="{{ $inputClass }} font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_tip') }}</label>
+                                        <input type="text" wire:model="apiTip" maxlength="30" placeholder="tip" class="{{ $inputClass }} font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_code') }}</label>
+                                        <input type="text" wire:model="apiCode" maxlength="30" placeholder="API" class="{{ $inputClass }} font-mono">
+                                    </div>
+                                </div>
+                                @error('apiOperator') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
+                                @error('apiTip') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
+                                @error('apiCode') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
+
+                                <div class="flex flex-wrap items-baseline gap-x-2 mt-4 mb-1.5">
+                                    <span class="text-[11px] font-black text-teal-800" dir="ltr">telekomtl</span>
+                                    <span class="text-[10px] text-teal-700/80">{{ __('messages.sim_api_telekomtl_hint') }}</span>
+                                </div>
+                                @include('livewire.sim.partials.supplier-product-picker', ['supplier' => 'telekomtl', 'pickModel' => 'pickTk', 'groups' => $catalogue['telekomtl'], 'tip' => $tkTip, 'code' => $tkCode, 'price' => $price, 'suggestion' => $suggestions['telekomtl'] ?? null])
+                                <div class="grid grid-cols-3 gap-3 mt-2" dir="ltr">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_operator') }}</label>
+                                        <input type="text" wire:model="tkOperator" maxlength="30" placeholder="operator" class="{{ $inputClass }} font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_tip') }}</label>
+                                        <input type="text" wire:model="tkTip" maxlength="30" placeholder="tip" class="{{ $inputClass }} font-mono">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-gray-700 mb-1">{{ __('messages.sim_api_code') }}</label>
+                                        <input type="text" wire:model="tkCode" maxlength="30" placeholder="API" class="{{ $inputClass }} font-mono">
+                                    </div>
+                                </div>
+                                @error('tkOperator') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
+                                @error('tkTip') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
+                                @error('tkCode') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
+
+                                <div class="mt-4">
+                                    <label class="block text-[11px] font-black text-indigo-900 mb-1">{{ __('messages.sim_preferred_supplier') }}</label>
+                                    <select wire:model="preferredSupplier" class="{{ $inputClass }}">
+                                        <option value="">{{ __('messages.sim_preferred_supplier_default', ['supplier' => \App\Services\KontorApiService::primarySupplier()]) }}</option>
+                                        @foreach(\App\Services\KontorApiService::SUPPLIERS as $supplierOption)
+                                            <option value="{{ $supplierOption }}">{{ $supplierOption }}</option>
+                                        @endforeach
+                                    </select>
+                                    <p class="text-[11px] text-indigo-700/80 mt-1">{{ __('messages.sim_preferred_supplier_hint') }}</p>
+                                    @error('preferredSupplier') <span class="text-rose-500 text-xs font-bold block mt-1">{{ $message }}</span> @enderror
+                                </div>
+                            </div>
+
+                            {{-- A note only (never sent); an API code typed here is offered a move to the fields above --}}
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_supplier_code') }}</label>
+                                <input type="text" dir="ltr" wire:model.live.debounce.500ms="supplierCode" maxlength="255" placeholder="FİZİKSEL Turkiye_5gb_30gun" class="{{ $inputClass }} font-mono">
+                                <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">{{ __('messages.sim_supplier_code_hint') }}</p>
+                                @error('supplierCode') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                @if($supplierCodeProduct)
+                                    <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                        <span>⚠️ {{ __('messages.sim_supplier_code_is_api', ['code' => $supplierCodeProduct['code'], 'product' => $supplierCodeProduct['name'], 'supplier' => $supplierCodeProduct['supplier']]) }}</span>
+                                        <button type="button" wire:click="useSupplierCodeAsKey" class="shrink-0 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-black transition">
+                                            {{ __('messages.sim_supplier_code_move') }}
+                                        </button>
+                                    </div>
+                                @endif
+                            </div>
                         </div>
                     </div>
 
-                    <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-4 border-t border-slate-100">
-                        <button type="button" wire:click="cancel"
-                            class="px-6 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
-                            {{ __('messages.sim_cancel') }}
-                        </button>
-                        <button type="submit" wire:loading.attr="disabled" wire:target="save"
-                            class="px-8 py-2.5 rounded-xl text-sm font-black text-white bg-primary-600 hover:bg-primary-700 shadow-sm transition disabled:opacity-60">
-                            {{ __('messages.sim_save') }}
-                        </button>
+                    {{-- Footer: always visible --}}
+                    <div class="shrink-0 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 px-5 sm:px-7 py-4 border-t border-slate-100 bg-slate-50/70 sm:rounded-b-3xl">
+                        <p class="text-[11px] font-bold text-rose-600 sm:me-auto" @if(!$errors->any()) hidden @endif>⚠️ {{ __('messages.sim_form_has_errors') }}</p>
+                        <div class="flex flex-row-reverse sm:flex-row gap-3 sm:ms-auto">
+                            <button type="button" wire:click="cancel"
+                                class="flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition">
+                                {{ __('messages.sim_cancel') }}
+                            </button>
+                            <button type="submit" wire:loading.attr="disabled" wire:target="save"
+                                class="flex-[2] sm:flex-none px-8 py-2.5 rounded-xl text-sm font-black text-white bg-primary-600 hover:bg-primary-700 shadow-sm transition disabled:opacity-60">
+                                {{ __('messages.sim_save') }}
+                            </button>
+                        </div>
                     </div>
                 </form>
             </div>

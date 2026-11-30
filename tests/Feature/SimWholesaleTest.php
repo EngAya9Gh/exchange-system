@@ -169,9 +169,12 @@ class SimWholesaleTest extends TestCase
             // telekomtl (Türk Telekom 20 GB) costs 349: the owner's 330 loses 19 on every wholesale order
             ->assertSee(__('messages.sim_wholesale_below_cost', ['supplier' => 'telekomtl', 'cost' => '349', 'amount' => '19']))
             ->assertDontSee(__('messages.sim_wholesale_below_cost', ['supplier' => 'kontor86', 'cost' => '325', 'amount' => '5']))
+            ->assertSet('formTab', 'basic')
             ->set('wholesalePrice', 600)
             ->call('save')
             ->assertHasErrors(['wholesalePrice'])                               // above the normal 550
+            ->assertSet('formTab', 'pricing')                                   // the dialog opens the tab with the error
+            ->assertSee(__('messages.sim_form_has_errors'))
             ->set('wholesalePrice', 360)
             ->call('save')
             ->assertHasNoErrors();
@@ -184,6 +187,26 @@ class SimWholesaleTest extends TestCase
             ->call('save')
             ->assertHasNoErrors();
         $this->assertNull($twenty->fresh()->wholesale_price);
+    }
+
+    public function test_a_failed_save_opens_the_dialog_tab_with_the_error(): void
+    {
+        // Incomplete supplier key → «الربط بالموردين»
+        Livewire::actingAs($this->admin)->test(PackagesManager::class)
+            ->call('edit', $this->fiveGb->id)
+            ->set('tkCode', '')
+            ->call('save')
+            ->assertHasErrors(['tkCode'])
+            ->assertSet('formTab', 'suppliers');
+
+        // Missing size → «الباقة»
+        Livewire::actingAs($this->admin)->test(PackagesManager::class)
+            ->call('create')
+            ->set('formTab', 'suppliers')
+            ->set('price', 100)
+            ->call('save')
+            ->assertHasErrors(['dataGb'])
+            ->assertSet('formTab', 'basic');
     }
 
     public function test_partner_api_lists_the_wholesale_price_for_a_wholesale_account(): void

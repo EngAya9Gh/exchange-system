@@ -9,6 +9,14 @@ use Livewire\Component;
 class PackagesManager extends Component
 {
     public bool $showForm = false;
+
+    /** Tabs of the add / edit dialog and the fields on each (a failed save opens the first tab with an error) */
+    public const FORM_TABS = [
+        'basic' => ['region', 'simType', 'networkName', 'dataGb', 'validityDays', 'isFast', 'nameAr', 'nameTr', 'descriptionAr', 'descriptionTr'],
+        'pricing' => ['price', 'wholesalePrice', 'isOffer', 'badge', 'isActive', 'sortOrder'],
+        'suppliers' => ['supplierCode', 'apiOperator', 'apiTip', 'apiCode', 'tkOperator', 'tkTip', 'tkCode', 'preferredSupplier'],
+    ];
+    public string $formTab = 'basic';
     // Category card open in the list (SimPackage::TABS)
     public string $category = 'local';
     // «🎁 العروض» filter: every package on offer, whatever its category
@@ -134,6 +142,18 @@ class PackagesManager extends Component
         ];
     }
 
+    /** First dialog tab holding one of these fields ('basic' when none matches). */
+    public static function tabForFields(array $fields): string
+    {
+        foreach (self::FORM_TABS as $tab => $tabFields) {
+            if (array_intersect($fields, $tabFields)) {
+                return $tab;
+            }
+        }
+
+        return 'basic';
+    }
+
     public function selectCategory(string $category): void
     {
         if (in_array($category, SimPackage::TABS, true)) {
@@ -156,6 +176,7 @@ class PackagesManager extends Component
         $package = SimPackage::findOrFail($packageId);
 
         $this->resetValidation();
+        $this->formTab = 'basic';
         $this->editingId = $package->id;
         $this->region = $package->region;
         $this->simType = $package->sim_type;
@@ -198,7 +219,12 @@ class PackagesManager extends Component
         $this->tkTip = trim($this->tkTip);
         $this->tkCode = trim($this->tkCode);
 
-        $this->validate();
+        try {
+            $this->validate();
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->formTab = static::tabForFields(array_keys($e->errors()));
+            throw $e;
+        }
 
         // A product key only works complete: all three or none (per supplier)
         $apiParts = [$this->apiOperator, $this->apiTip, $this->apiCode];
@@ -207,6 +233,7 @@ class PackagesManager extends Component
             $filled = count(array_filter($parts, fn ($v) => $v !== ''));
             if ($filled > 0 && $filled < 3) {
                 $this->addError($errorField, __('messages.sim_api_fields_incomplete'));
+                $this->formTab = 'suppliers';
                 return;
             }
         }
@@ -433,7 +460,7 @@ class PackagesManager extends Component
         $this->resetValidation();
         $this->reset([
             'editingId', 'region', 'simType', 'networkName', 'dataGb', 'validityDays', 'price', 'wholesalePrice',
-            'nameAr', 'nameTr', 'descriptionAr', 'descriptionTr', 'supplierCode', 'apiOperator', 'apiTip', 'apiCode', 'tkOperator', 'tkTip', 'tkCode', 'preferredSupplier', 'pickKontor', 'pickTk', 'isActive', 'sortOrder', 'badge', 'isFast', 'isOffer',
+            'nameAr', 'nameTr', 'descriptionAr', 'descriptionTr', 'supplierCode', 'apiOperator', 'apiTip', 'apiCode', 'tkOperator', 'tkTip', 'tkCode', 'preferredSupplier', 'pickKontor', 'pickTk', 'isActive', 'sortOrder', 'badge', 'isFast', 'isOffer', 'formTab',
         ]);
     }
 
