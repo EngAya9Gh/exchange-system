@@ -10,11 +10,14 @@
                 <h3 class="text-xl font-black text-slate-800">{{ __('messages.sim_manage_packages') }}</h3>
                 <p class="text-xs text-slate-500 mt-1">{{ __('messages.sim_manage_packages_desc') }}</p>
             </div>
+            <div class="flex flex-wrap items-center gap-2">
+            @include('livewire.sim.partials.offers-filter', ['count' => $offerPackages->count(), 'on' => $offersOnly])
             <button type="button" wire:click="create"
                 class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-black text-white bg-primary-600 hover:bg-primary-700 shadow-sm transition">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 6v12m6-6H6"></path></svg>
                 {{ __('messages.sim_add_package') }}
             </button>
+            </div>
         </div>
 
         @if (session()->has('sim_package_success'))
@@ -59,10 +62,11 @@
 
         {{-- Categories as cards: the open one's packages are listed below --}}
         <div class="mb-6">
-            @include('livewire.sim.partials.category-cards', ['current' => $currentCategory, 'action' => 'selectCategory', 'mode' => 'admin'])
+            @include('livewire.sim.partials.category-cards', ['current' => $offersOnly ? null : $currentCategory, 'action' => 'selectCategory', 'mode' => 'admin'])
         </div>
 
-        @foreach([$currentCategory] as $regionKey)
+        {{-- The open category, or every package on offer while the «🎁 العروض» filter is on --}}
+        @foreach([$offersOnly ? 'offers' : $currentCategory] as $regionKey)
             <div class="mb-8 last:mb-0" wire:key="sim-manage-category-{{ $regionKey }}">
                 <h4 class="text-sm font-black text-slate-600 mb-3 flex items-center gap-2">
                     <span>{{ $regionKey === 'offers' ? '🎁' : SimPackage::tabFlag($regionKey) }}</span>
@@ -84,7 +88,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            @forelse($packagesByTab->get($regionKey, collect()) as $package)
+                            @forelse($offersOnly ? $offerPackages : $packagesByTab->get($regionKey, collect()) as $package)
                                 <tr wire:key="sim-manage-{{ $package->id }}" class="hover:bg-slate-50/60 transition {{ $package->is_active ? '' : 'opacity-60' }}">
                                     <td class="px-4 py-3 text-xs text-slate-400">{{ $package->sort_order }}</td>
                                     <td class="px-4 py-3 min-w-[240px]">

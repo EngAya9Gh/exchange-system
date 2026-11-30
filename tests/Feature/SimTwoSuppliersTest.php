@@ -999,61 +999,67 @@ class SimTwoSuppliersTest extends TestCase
             ->assertSee('Paketi tedarikçilere bağlama rehberi');
     }
 
-    public function test_packages_put_on_offer_are_grouped_in_the_offers_card(): void
+    public function test_offers_stay_in_their_category_and_can_be_filtered(): void
     {
         $esim = SimPackage::where('supplier_code', 'E-SİM Turkiye_10gb_30gun')->firstOrFail();
 
-        // No offers yet: no offers card, the buy screen opens on Turkey
+        // No offers: no filter button
         Livewire::actingAs($this->customer)->test(BuyPackage::class)
             ->assertSet('region', 'local')
-            ->assertDontSee(__('messages.sim_tab_offers'));
+            ->assertDontSee(__('messages.sim_offers_filter'))
+            ->assertDontSee(__('messages.sim_offer_strip'));
 
-        // One click in «إدارة الباقات» puts a package on offer
+        // One click in «إدارة الباقات», or the form option
         Livewire::actingAs($this->admin)->test(PackagesManager::class)
             ->call('toggleOffer', $this->fiveGb->id)
             ->assertSee(__('messages.sim_offer_added', ['name' => $this->fiveGb->name_ar]))
-            ->assertSee(__('messages.sim_tab_offers'))
-            ->call('selectCategory', 'offers')
-            ->assertSee($this->fiveGb->name_ar)
-            ->assertSee(__('messages.sim_offer_remove'));
-        // … or the form option
+            ->assertSee($this->fiveGb->name_ar)                       // still listed in «باقات تركيا»
+            ->assertSee(__('messages.sim_category_offers', ['count' => 1]));
         Livewire::actingAs($this->admin)->test(PackagesManager::class)
             ->call('edit', $esim->id)
             ->set('isOffer', true)
             ->call('save')
             ->assertHasNoErrors()
-            ->assertSet('category', 'offers');
+            ->assertSet('category', 'local_esim');                   // its own category, not a separate one
+        $this->assertSame('local', $this->fiveGb->fresh()->tabKey());
 
-        $this->assertSame('offers', $this->fiveGb->fresh()->tabKey());
-        $this->assertSame('local', $this->fiveGb->fresh()->baseTabKey());
-
-        // Customers: the offers card opens first, with both packages (each in its own colors), grouped by category
+        // Customers: the package stays in its category, with the offer strip, frame and price on its card
         Livewire::actingAs($this->customer)->test(BuyPackage::class)
-            ->assertSet('region', 'offers')
-            ->assertSee(__('messages.sim_tab_offers'))
-            ->assertSee(__('messages.sim_tab_hint_offers'))
+            ->assertSet('region', 'local')
+            ->assertSee($this->fiveGb->name_ar)
+            ->assertSee(__('messages.sim_offer_strip'))
+            ->assertSee(__('messages.sim_offer_price'))
+            ->assertSeeHtml('from-pink-500 via-rose-500 to-fuchsia-500')
+            ->assertSee(__('messages.sim_category_offers', ['count' => 1]))  // on «باقات تركيا» and «eSIM تركيا»
+            ->assertDontSee($esim->name_ar)                                  // other category
+            // The filter lists every offer, whatever its category
+            ->assertSee(__('messages.sim_offers_filter'))
+            ->call('toggleOffersOnly')
+            ->assertSee(__('messages.sim_offers_filter_on'))
             ->assertSee($this->fiveGb->name_ar)
             ->assertSee($esim->name_ar)
-            ->assertSee(__('messages.sim_offer_ribbon'))
-            ->assertSeeHtml('from-violet-500 via-purple-600 to-fuchsia-800')   // the eSIM keeps its violet card
-            ->call('selectRegion', 'local')
-            ->assertDontSee($this->fiveGb->name_ar)                          // out of its usual category while on offer
+            ->assertDontSee(SimPackage::where('supplier_code', 'FİZİKSEL Turkiye_10gb_30gun')->value('name_ar')) // not on offer
             ->call('selectPackage', $this->fiveGb->id)
-            ->assertSet('region', 'offers')
+            ->assertSee(__('messages.sim_offer_strip'))                       // the order form says it too
             ->set('phoneNumber', '51234567')
             ->call('placeOrder')
             ->assertHasNoErrors();                                           // bought like any package
         $this->assertSame($this->fiveGb->id, SimOrder::sole()->sim_package_id);
 
-        // Taken off the offers: back in its category
+        // A category card closes the filter
+        Livewire::actingAs($this->customer)->test(BuyPackage::class)
+            ->call('toggleOffersOnly')
+            ->call('selectRegion', 'europe')
+            ->assertSet('offersOnly', false);
+
+        // Admin filter, and taking the offer off
         Livewire::actingAs($this->admin)->test(PackagesManager::class)
+            ->call('toggleOffersOnly')
+            ->assertSee($this->fiveGb->name_ar)
+            ->assertSee($esim->name_ar)
             ->call('toggleOffer', $this->fiveGb->id)
             ->assertSee(__('messages.sim_offer_removed', ['name' => $this->fiveGb->name_ar]));
-        $this->assertSame('local', $this->fiveGb->fresh()->tabKey());
-        Livewire::actingAs($this->customer)->test(BuyPackage::class)
-            ->assertSet('region', 'offers')                                  // the eSIM is still on offer
-            ->call('selectRegion', 'local')
-            ->assertSee($this->fiveGb->name_ar);
+        $this->assertFalse($this->fiveGb->fresh()->is_offer);
     }
 
     public function test_customers_cannot_choose_a_supplier(): void

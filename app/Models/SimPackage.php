@@ -23,8 +23,7 @@ class SimPackage extends Model
      * Tabs on «اختر الباقة» and «إدارة الباقات»: one per region, and eSIM packages in their own tab
      * so they are never mixed with physical SIMs. Region tabs always show; an eSIM tab only when it has packages.
      */
-    /** «offers» first: packages put on offer are grouped there (out of their usual category) while the offer lasts */
-    public const TABS = ['offers', 'local', 'local_fast', 'local_esim', 'europe', 'europe_esim'];
+    public const TABS = ['local', 'local_fast', 'local_esim', 'europe', 'europe_esim'];
 
     /** Categories shown even with no package in them; the others appear once they have packages. */
     public const BASE_TABS = ['local', 'europe'];
@@ -102,14 +101,11 @@ class SimPackage extends Model
         return $this->sim_type === self::TYPE_ESIM;
     }
 
-    /** "offers" while the package is on offer, otherwise its usual category (baseTabKey) */
+    /**
+     * "local", "local_fast" (⚡ HIZLI physical, own category), "local_esim", "europe", "europe_esim".
+     * A package on offer (is_offer) stays in its category: the offer shows on its card, and «🎁 العروض» filters them.
+     */
     public function tabKey(): string
-    {
-        return $this->is_offer ? 'offers' : $this->baseTabKey();
-    }
-
-    /** "local", "local_fast" (⚡ HIZLI physical, own category), "local_esim", "europe", "europe_esim" */
-    public function baseTabKey(): string
     {
         if ($this->is_fast && !$this->isEsim() && $this->region === self::REGION_LOCAL) {
             return 'local_fast';

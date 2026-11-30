@@ -30,20 +30,15 @@ class BuyPackage extends Component
     public string $customerName = '';
     public string $notes = '';
 
+    /** «🎁 العروض» filter: every package on offer, from all categories (each stays in its own category otherwise) */
+    public bool $offersOnly = false;
+
     /** SIM managers only: send this order to one supplier ('' = automatic routing from the settings). */
     public string $supplierChoice = '';
 
     /** The order just placed, shown in the confirmation window until it is closed (always the buyer's own). */
     #[Locked]
     public ?int $lastOrderId = null;
-
-    public function mount(): void
-    {
-        // «🎁 العروض» opens first while there are offers
-        if (SimPackage::active()->where('is_offer', true)->exists()) {
-            $this->region = 'offers';
-        }
-    }
 
     protected function canChooseSupplier(): bool
     {
@@ -58,6 +53,7 @@ class BuyPackage extends Component
         }
 
         $this->region = $region;
+        $this->offersOnly = false;
         $this->selectedPackageId = null;
         $this->supplierChoice = '';
         $this->resetValidation();
@@ -102,6 +98,11 @@ class BuyPackage extends Component
             $order->status === SimOrder::STATUS_COMPLETED => 'manual',
             default => 'queued',
         };
+    }
+
+    public function toggleOffersOnly(): void
+    {
+        $this->offersOnly = !$this->offersOnly;
     }
 
     public function clearSelection(): void
@@ -247,6 +248,9 @@ class BuyPackage extends Component
         return view('livewire.sim.buy-package', [
             'packagesByTab' => $packagesByTab,
             'tabs' => SimPackage::visibleTabs($packagesByTab),
+            // On offer, in category order (Turkey, fast, eSIM, Europe), for the «🎁 العروض» filter
+            'offerPackages' => $packages->where('is_offer', true)
+                ->sortBy(fn (SimPackage $p) => array_search($p->tabKey(), SimPackage::TABS, true))->values(),
             'selectedPackage' => $this->selectedPackageId ? $packages->firstWhere('id', $this->selectedPackageId) : null,
             'isExemptFromCharge' => app(SimOrderService::class)->isExemptFromCharge($user),
             'supplierBalances' => $this->supplierBalances(),

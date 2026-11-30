@@ -68,14 +68,28 @@
     };
 
     $pricePerGb = $package->data_gb > 0 ? (float) $package->price / $package->data_gb : null;
+
+    // «🎁 عرض»: the package stays in its category and its card says so everywhere (strip, frame, price)
+    $isOffer = (bool) $package->is_offer;
+    $idleFrame = $isOffer ? 'border-pink-300 ring-2 ring-pink-200/80 shadow-pink-100 hover:border-pink-400' : $theme['idle'];
 @endphp
 
 <button type="button" wire:key="sim-pkg-{{ $package->id }}" wire:click="selectPackage({{ $package->id }})"
     aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
-    class="group relative text-start rounded-3xl bg-white border-2 overflow-hidden flex flex-col transition-all duration-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-200 {{ $isSelected ? $theme['selected'] . ' shadow-soft-xl -translate-y-1' : $theme['idle'] . ' shadow-soft hover:-translate-y-1 hover:shadow-soft-xl' }}">
+    class="group relative text-start rounded-3xl bg-white border-2 overflow-hidden flex flex-col transition-all duration-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-200 {{ $isSelected ? $theme['selected'] . ' shadow-soft-xl -translate-y-1' : $idleFrame . ' shadow-soft hover:-translate-y-1 hover:shadow-soft-xl' }}">
 
     {{-- Artwork header --}}
     <div class="relative h-40 w-full bg-gradient-to-br {{ $theme['header'] }} overflow-hidden">
+        {{-- Offer strip across the top (inside the header, so offer cards keep the same height) --}}
+        @if($isOffer)
+            <div class="absolute inset-x-0 top-0 z-10 flex h-7 items-center justify-center gap-1.5 overflow-hidden bg-gradient-to-r from-pink-500 via-rose-500 to-fuchsia-500 text-xs font-black text-white shadow-md shadow-black/10">
+                <span class="absolute inset-y-0 start-6 w-8 -skew-x-12 bg-white/20 blur-[2px]" aria-hidden="true"></span>
+                <span class="absolute inset-y-0 end-10 w-4 -skew-x-12 bg-white/15 blur-[1px]" aria-hidden="true"></span>
+                <span class="inline-block animate-bounce [animation-duration:2.2s]" aria-hidden="true">🎁</span>
+                <span>{{ __('messages.sim_offer_strip') }}</span>
+                <span aria-hidden="true">✨</span>
+            </div>
+        @endif
         <div class="absolute -top-12 -start-10 w-40 h-40 rounded-full bg-white/10 blur-2xl"></div>
         <div class="absolute -bottom-20 end-0 w-48 h-48 rounded-full {{ $theme['glow'] }} blur-3xl"></div>
 
@@ -123,13 +137,8 @@
         </div>
 
         {{-- Network & label --}}
-        <div class="absolute top-3 inset-x-3 flex items-start justify-between gap-2">
+        <div class="absolute {{ $isOffer ? 'top-9' : 'top-3' }} inset-x-3 flex items-start justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                @if($package->is_offer)
-                    <span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-white text-pink-600 text-[11px] font-black px-2.5 py-1 shadow-md shadow-black/15 ring-1 ring-pink-200">
-                        <span aria-hidden="true">🎁</span>{{ __('messages.sim_offer_ribbon') }}
-                    </span>
-                @endif
                 @if($isFast)
                     <span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-slate-900/85 text-amber-300 text-[11px] font-black px-2.5 py-1 shadow-md shadow-black/20 ring-1 ring-amber-300/40">
                         <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4.09 12.6a.5.5 0 00.38.82H11l-1 8.58L18.91 11.4a.5.5 0 00-.38-.82H13l1-8.58z"/></svg>
@@ -178,8 +187,12 @@
         <div class="mt-auto pt-4">
             <div class="pt-4 border-t border-dashed border-slate-200 flex items-end justify-between gap-3">
                 <div>
-                    <div class="text-[11px] font-bold text-slate-400">{{ __('messages.sim_price') }}</div>
-                    <div class="text-2xl font-black text-slate-900 leading-tight"><span dir="ltr">{{ \App\Models\SimPackage::formatPrice($package->price) }} <span class="text-base font-extrabold text-slate-500">₺</span></span></div>
+                    @if($isOffer)
+                        <div class="inline-flex items-center gap-1 rounded-full bg-pink-50 px-2 py-0.5 text-[11px] font-black text-pink-600 ring-1 ring-pink-100">🎁 {{ __('messages.sim_offer_price') }}</div>
+                    @else
+                        <div class="text-[11px] font-bold text-slate-400">{{ __('messages.sim_price') }}</div>
+                    @endif
+                    <div class="text-2xl font-black leading-tight {{ $isOffer ? 'text-pink-600' : 'text-slate-900' }}"><span dir="ltr">{{ \App\Models\SimPackage::formatPrice($package->price) }} <span class="text-base font-extrabold {{ $isOffer ? 'text-pink-400' : 'text-slate-500' }}">₺</span></span></div>
                     @if($pricePerGb !== null && $package->data_gb > 1)
                         <div class="text-[11px] font-bold text-slate-400 mt-0.5">{{ __('messages.sim_price_per_gb', ['price' => \App\Models\SimPackage::formatPrice(round($pricePerGb))]) }}</div>
                     @endif

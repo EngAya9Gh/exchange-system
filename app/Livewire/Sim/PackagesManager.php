@@ -11,6 +11,8 @@ class PackagesManager extends Component
     public bool $showForm = false;
     // Category card open in the list (SimPackage::TABS)
     public string $category = 'local';
+    // «🎁 العروض» filter: every package on offer, whatever its category
+    public bool $offersOnly = false;
     public ?int $editingId = null;
 
     public string $region = SimPackage::REGION_LOCAL;
@@ -128,6 +130,7 @@ class PackagesManager extends Component
     {
         if (in_array($category, SimPackage::TABS, true)) {
             $this->category = $category;
+            $this->offersOnly = false;
         }
     }
 
@@ -358,7 +361,12 @@ class PackagesManager extends Component
         $this->supplierCode = $product['name'];
     }
 
-    /** Puts a package on offer («🎁 العروض») or takes it back to its usual category, in one click. */
+    public function toggleOffersOnly(): void
+    {
+        $this->offersOnly = !$this->offersOnly;
+    }
+
+    /** Puts a package on offer («🎁 عرض» on its card, listed by the offers filter) or takes the offer off, in one click. */
     public function toggleOffer(int $packageId): void
     {
         $this->authorizeManage();
@@ -424,6 +432,8 @@ class PackagesManager extends Component
             'packagesByTab' => $packagesByTab = $packages->groupBy(fn (SimPackage $package) => $package->tabKey()),
             'tabs' => $tabs = SimPackage::visibleTabs($packagesByTab),
             'currentCategory' => in_array($this->category, $tabs, true) ? $this->category : $tabs[0],
+            'offerPackages' => $packages->where('is_offer', true)
+                ->sortBy(fn (SimPackage $p) => array_search($p->tabKey(), SimPackage::TABS, true))->values(),
             'knownNetworks' => SimPackage::withTrashed()->whereNotNull('network_name')->distinct()->orderBy('network_name')->pluck('network_name'),
         ]);
     }

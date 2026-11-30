@@ -44,11 +44,12 @@
                 {{ __('messages.sim_choose_package') }}
                 @include('livewire.sim.partials.supplier-balance')
             </h3>
+            @include('livewire.sim.partials.offers-filter', ['count' => $offerPackages->count(), 'on' => $offersOnly])
         </div>
 
         {{-- One card per category (Turkey, fast, eSIM, Europe…), never mixing physical SIMs and eSIMs --}}
         <div class="mb-6">
-            @include('livewire.sim.partials.category-cards', ['current' => $region, 'action' => 'selectRegion', 'mode' => 'buy'])
+            @include('livewire.sim.partials.category-cards', ['current' => $offersOnly ? null : $region, 'action' => 'selectRegion', 'mode' => 'buy'])
         </div>
 
         @error('selectedPackageId')
@@ -56,10 +57,10 @@
         @enderror
 
         {{-- One block per network when a tab holds several (e.g. Tele CARD and Türk Telekom eSIMs);
-             «العروض» is one grid ordered by usual category: each card's colors already tell its kind --}}
+             with the «🎁 العروض» filter: every offer in one grid, ordered by category (each card's colors tell its kind) --}}
         @php
-            $networkGroups = $region === 'offers'
-                ? $currentPackages->sortBy(fn ($p) => array_search($p->baseTabKey(), SimPackage::TABS, true))->values()->groupBy(fn ($p) => 'offers')
+            $networkGroups = $offersOnly
+                ? $offerPackages->groupBy(fn ($p) => 'offers')
                 : $currentPackages->groupBy(fn ($p) => ($p->is_fast ? 'fast|' : '') . ($p->network_name ?: '—'));
         @endphp
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -208,7 +209,12 @@
                 {{-- Summary --}}
                 <div class="bg-slate-50 rounded-2xl border border-slate-100 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <div class="text-sm font-black text-slate-800">{{ $selectedPackage->localized_name }}</div>
+                        <div class="text-sm font-black text-slate-800 flex flex-wrap items-center gap-1.5">
+                            {{ $selectedPackage->localized_name }}
+                            @if($selectedPackage->is_offer)
+                                <span class="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-pink-500 to-rose-500 px-2 py-0.5 text-[11px] font-black text-white">🎁 {{ __('messages.sim_offer_strip') }}</span>
+                            @endif
+                        </div>
                         @if($selectedPackage->network_name)
                             <div class="text-xs font-bold text-slate-600 mt-1">{{ __('messages.sim_network') }}: <span dir="ltr">{{ $selectedPackage->network_name }}</span></div>
                         @endif
@@ -333,6 +339,9 @@
                         <dt class="text-slate-500 font-semibold shrink-0">{{ __('messages.sim_receipt_package') }}</dt>
                         <dd class="text-end">
                             <div class="font-black text-slate-800">{{ $lastOrder->localized_package_name }}</div>
+                            @if($lastOrder->package?->is_offer)
+                                <div class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-pink-50 px-2 py-0.5 text-[11px] font-black text-pink-600 ring-1 ring-pink-100">🎁 {{ __('messages.sim_offer_strip') }}</div>
+                            @endif
                             @if($lastOrder->network_name)
                                 <div class="text-[11px] font-bold text-slate-400 mt-0.5" dir="ltr">{{ $lastOrder->network_name }}</div>
                             @endif

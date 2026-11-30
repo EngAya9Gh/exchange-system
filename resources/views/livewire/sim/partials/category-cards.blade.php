@@ -1,12 +1,11 @@
 {{--
     Package categories as cards (instead of tabs), on «شراء باقة» and «إدارة الباقات والأسعار».
-    Expects: $tabs (SimPackage::visibleTabs), $current (open category), $action (Livewire method taking the key),
+    Expects: $tabs (SimPackage::visibleTabs), $current (open category, null while the offers filter is on), $action (Livewire method taking the key),
              $packagesByTab (packages grouped by tabKey()), $mode ('buy' | 'admin').
     Each category has its own color, the same family as its package cards (partials/package-card).
 --}}
 @php
     $categoryThemes = [
-        'offers' => ['icon' => 'from-pink-500 to-rose-600', 'on' => 'border-pink-400 bg-pink-50/70 ring-4 ring-pink-100', 'text' => 'text-pink-700', 'sim' => 'offer'],
         'local' => ['icon' => 'from-red-500 to-rose-700', 'on' => 'border-red-400 bg-red-50/70 ring-4 ring-red-100', 'text' => 'text-red-700', 'sim' => 'physical'],
         'local_fast' => ['icon' => 'from-amber-400 to-orange-600', 'on' => 'border-orange-400 bg-orange-50/70 ring-4 ring-orange-100', 'text' => 'text-orange-700', 'sim' => 'fast'],
         'local_esim' => ['icon' => 'from-violet-500 to-purple-700', 'on' => 'border-violet-400 bg-violet-50/70 ring-4 ring-violet-100', 'text' => 'text-violet-700', 'sim' => 'esim'],
@@ -33,12 +32,12 @@
             $catPackages = $packagesByTab->get($tab, collect());
             $isOpen = $current === $tab;
             $catHint = match (true) {
-                $tab === 'offers' => __('messages.sim_tab_hint_offers'),
                 $tab === 'local_fast' => __('messages.sim_tab_hint_fast'),
                 str_ends_with($tab, '_esim') => __('messages.sim_tab_hint_esim'),
                 default => __('messages.sim_tab_hint_physical'),
             };
             $catMinPrice = $catPackages->min('price');
+            $catOffers = $catPackages->where('is_offer', true)->count();
             $catHidden = $catPackages->where('is_active', false)->count();
             $catUnlinked = $catPackages->filter(fn ($p) => $p->is_active && !$p->isApiReady())->count();
         @endphp
@@ -55,9 +54,7 @@
             <div class="flex items-center gap-3">
                 {{-- Colored tile with a small SIM (chip, QR for eSIM, bolt for fast) and the flag --}}
                 <div class="relative shrink-0 w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br {{ $catTheme['icon'] }} flex items-center justify-center shadow-md">
-                    @if($catTheme['sim'] === 'offer')
-                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"></path></svg>
-                    @elseif($catTheme['sim'] === 'fast')
+                    @if($catTheme['sim'] === 'fast')
                         <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4.09 12.6a.5.5 0 00.38.82H11l-1 8.58L18.91 11.4a.5.5 0 00-.38-.82H13l1-8.58z"/></svg>
                     @else
                         <svg class="w-5 h-6" viewBox="0 0 60 78" aria-hidden="true">
@@ -69,9 +66,7 @@
                             @endif
                         </svg>
                     @endif
-                    @if($tab !== 'offers')
-                        <span class="absolute -bottom-1.5 -end-1.5 text-sm leading-none drop-shadow">{{ \App\Models\SimPackage::tabFlag($tab) }}</span>
-                    @endif
+                    <span class="absolute -bottom-1.5 -end-1.5 text-sm leading-none drop-shadow">{{ \App\Models\SimPackage::tabFlag($tab) }}</span>
                 </div>
                 <div class="min-w-0">
                     <div class="text-sm font-black leading-tight {{ $isOpen ? $catTheme['text'] : 'text-slate-800' }}">{{ __('messages.sim_tab_' . $tab) }}</div>
@@ -83,6 +78,9 @@
                 <span class="text-slate-500">{{ __('messages.sim_network_packages_count', ['count' => $catPackages->count()]) }}</span>
                 @if($mode === 'buy' && $catMinPrice !== null)
                     <span class="{{ $isOpen ? $catTheme['text'] : 'text-slate-700' }}">· {{ __('messages.sim_category_from', ['price' => \App\Models\SimPackage::formatPrice($catMinPrice)]) }}</span>
+                @endif
+                @if($catOffers > 0)
+                    <span class="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-pink-500 to-rose-500 text-white px-1.5 shadow-sm shadow-pink-500/30">🎁 {{ __('messages.sim_category_offers', ['count' => $catOffers]) }}</span>
                 @endif
                 @if($mode === 'admin' && $catHidden > 0)
                     <span class="rounded-full bg-slate-100 text-slate-500 px-1.5">{{ __('messages.sim_category_hidden', ['count' => $catHidden]) }}</span>
