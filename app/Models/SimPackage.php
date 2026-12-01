@@ -23,7 +23,10 @@ class SimPackage extends Model
      * Tabs on «اختر الباقة» and «إدارة الباقات»: one per region, and eSIM packages in their own tab
      * so they are never mixed with physical SIMs. Region tabs always show; an eSIM tab only when it has packages.
      */
-    public const TABS = ['local', 'local_fast', 'local_esim', 'europe', 'europe_esim'];
+    public const TABS = ['local', 'local_fast', 'local_esim', 'local_turkcell', 'local_vodafone', 'europe', 'europe_esim'];
+
+    /** Categories of eSIM packages (their hint says the install link comes by SMS) */
+    public const ESIM_TABS = ['local_esim', 'local_turkcell', 'local_vodafone', 'europe_esim'];
 
     /** Categories shown even with no package in them; the others appear once they have packages. */
     public const BASE_TABS = ['local', 'europe'];
@@ -132,6 +135,13 @@ class SimPackage extends Model
         if ($this->is_fast && !$this->isEsim() && $this->region === self::REGION_LOCAL) {
             return 'local_fast';
         }
+        // Turkcell and Vodafone eSIMs have their own category cards («eSIM تركسل», «eSIM فودافون»)
+        if ($this->isEsim() && $this->region === self::REGION_LOCAL) {
+            $network = static::networkKey($this->network_name);
+            if (in_array($network, ['turkcell', 'vodafone'], true)) {
+                return 'local_' . $network;
+            }
+        }
 
         return $this->region . ($this->isEsim() ? '_esim' : '');
     }
@@ -139,7 +149,8 @@ class SimPackage extends Model
     /**
      * Colors of the package card and of the SIM drawn on it (partials/package-card), so packages that look alike
      * stay apart: local (Tele CARD line, red) · fast (orange) · local_esim (Tele CARD eSIM, violet)
-     * · tt_esim (Türk Telekom eSIM, cyan) · esim_other (any other Turkish eSIM network, green)
+     * · tt_esim (Türk Telekom eSIM, cyan) · turkcell_esim (navy with yellow) · vodafone_esim (wine red)
+     * · esim_other (any other Turkish eSIM network, green)
      * · europe (blue) · europe_esim (indigo).
      */
     public function cardTheme(): string
@@ -154,9 +165,11 @@ class SimPackage extends Model
             return 'local';
         }
 
-        return match (mb_strtolower(trim((string) $this->network_name))) {
-            '', 'tele card' => 'local_esim',
-            'türk telekom', 'turk telekom', 'turktelekom' => 'tt_esim',
+        return match (static::networkKey($this->network_name)) {
+            '', 'telecard' => 'local_esim',
+            'turktelekom' => 'tt_esim',
+            'turkcell' => 'turkcell_esim',
+            'vodafone' => 'vodafone_esim',
             default => 'esim_other',
         };
     }
@@ -171,6 +184,17 @@ class SimPackage extends Model
             self::TABS,
             fn (string $tab) => in_array($tab, self::BASE_TABS, true) || $packagesByTab->has($tab)
         ));
+    }
+
+    /** "Tele CARD" → "telecard", "Türk Telekom" → "turktelekom", "Turkcell" → "turkcell" (spaces, case and ü ignored) */
+    public static function networkKey(?string $network): string
+    {
+        return str_replace([' ', 'ü'], ['', 'u'], mb_strtolower(trim((string) $network)));
+    }
+
+    public static function tabIsEsim(string $tab): bool
+    {
+        return in_array($tab, self::ESIM_TABS, true);
     }
 
     public static function tabFlag(string $tab): string

@@ -506,6 +506,8 @@ return [
     'sim_invalid_phone_esim' => 'رقم غير صالح: يصل رابط الـ eSIM برسالة SMS إلى رقم جوال تركي فقط، مكوّن من 10 أرقام ويبدأ بـ 5 (مثال: 555 123 45 67).',
     'sim_tab_local' => 'باقات تركيا',
     'sim_tab_local_esim' => 'eSIM تركيا',
+    'sim_tab_local_turkcell' => 'eSIM تركسل',
+    'sim_tab_local_vodafone' => 'eSIM فودافون',
     'sim_tab_europe' => 'باقات أوروبا',
     'sim_tab_europe_esim' => 'eSIM أوروبا',
     'sim_tab_hint_physical' => 'شريحة فيزيائية',

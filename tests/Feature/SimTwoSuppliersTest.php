@@ -782,7 +782,7 @@ class SimTwoSuppliersTest extends TestCase
     {
         $unlinked = SimPackage::active()->get()->reject(fn (SimPackage $p) => $p->isApiReady())->pluck('supplier_code')->all();
         $this->assertSame([], $unlinked);
-        $this->assertSame(26, SimPackage::active()->count()); // incl. the 5 HIZLI packages (2026-11-26)
+        $this->assertSame(34, SimPackage::active()->count()); // incl. the 5 HIZLI (2026-11-26), 6 Turkcell + 2 Vodafone eSIMs (2026-12-01)
     }
 
     public function test_tele_card_lines_load_from_telekomtl_while_kontor86_is_paused(): void
@@ -1060,6 +1060,56 @@ class SimTwoSuppliersTest extends TestCase
             ->call('toggleOffer', $this->fiveGb->id)
             ->assertSee(__('messages.sim_offer_removed', ['name' => $this->fiveGb->name_ar]));
         $this->assertFalse($this->fiveGb->fresh()->is_offer);
+    }
+
+    public function test_turkcell_and_vodafone_esims_have_their_own_category_cards(): void
+    {
+        // The owner's tiles at telekomtl: TURKCELL-ESIM (6) and VODAFONE-ESIM (2), linked with the panel's API codes
+        $turkcell = SimPackage::where('network_name', 'Turkcell')->ordered()->get();
+        $vodafone = SimPackage::where('network_name', 'Vodafone')->ordered()->get();
+        $this->assertSame(['95', '99', '100.01', '100.03', '700.01', '1670'], $turkcell->pluck('telekomtl_code')->all());
+        $this->assertSame([175, 300, 450, 850, 850, 2000], $turkcell->pluck('price')->map(fn ($p) => (int) $p)->all());
+        $this->assertSame(['200.01', '200.04'], $vodafone->pluck('telekomtl_code')->all());
+        $this->assertSame([300, 500], $vodafone->pluck('price')->map(fn ($p) => (int) $p)->all());
+        foreach ($turkcell->concat($vodafone) as $package) {
+            $this->assertSame(['Callback', 'eSIM'], [$package->telekomtl_operator, $package->telekomtl_tip]);
+            $this->assertNotNull(SimPackage::findSupplierProduct('telekomtl', 'eSIM', $package->telekomtl_code)); // a real list product
+            $this->assertTrue($package->is_active);
+            $this->assertSame('esim', $package->sim_type);
+        }
+        $this->assertSame('باقة Turkcell 20 جيجا - 3 أشهر (eSIM)', $turkcell[4]->name_ar);
+
+        // Own categories and colors
+        $this->assertSame('local_turkcell', $turkcell[0]->tabKey());
+        $this->assertSame('local_vodafone', $vodafone[0]->tabKey());
+        $this->assertSame('turkcell_esim', $turkcell[0]->cardTheme());
+        $this->assertSame('vodafone_esim', $vodafone[0]->cardTheme());
+        $this->assertSame('local_esim', SimPackage::where('network_name', 'Türk Telekom')->first()->tabKey()); // unchanged
+
+        Livewire::actingAs($this->customer)->test(BuyPackage::class)
+            ->assertSee(__('messages.sim_tab_local_turkcell'))
+            ->assertSee(__('messages.sim_tab_local_vodafone'))
+            ->assertSee(__('messages.sim_category_from', ['price' => '175']))
+            ->call('selectRegion', 'local_turkcell')
+            ->assertSee($turkcell[0]->name_ar)
+            ->assertDontSee($vodafone[0]->name_ar)
+            ->assertSeeHtml('from-blue-800 via-blue-900 to-slate-950')
+            ->call('selectRegion', 'local_vodafone')
+            ->assertSee($vodafone[1]->name_ar)
+            ->assertSeeHtml('from-rose-700 via-red-800 to-stone-900')
+            ->call('selectRegion', 'local_esim')
+            ->assertDontSee($turkcell[0]->name_ar);                    // not mixed into «eSIM تركيا»
+
+        // An order loads automatically at telekomtl with the panel key, on the customer's number
+        KontorApiService::setPrimarySupplier('telekomtl');
+        Livewire::actingAs($this->customer)->test(BuyPackage::class)
+            ->call('selectPackage', $turkcell[0]->id)
+            ->assertSet('region', 'local_turkcell')
+            ->set('phoneNumber', '5321234567')
+            ->call('placeOrder')
+            ->assertHasNoErrors();
+        [$supplier, $request] = $this->sends()->sole();
+        $this->assertSame(['telekomtl', 'Callback', 'eSIM', '95', '5321234567'], [$supplier, $request['operator'], $request['tip'], $request['kontor'], $request['gsmno']]);
     }
 
     public function test_customers_cannot_choose_a_supplier(): void

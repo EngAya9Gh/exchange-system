@@ -34,6 +34,18 @@
             'cta' => 'bg-sky-50 text-sky-700 group-hover:bg-sky-600 group-hover:text-white', 'ctaOn' => 'bg-sky-600 text-white shadow-md shadow-sky-600/30',
             'simBody' => '#ecfeff', 'simBar' => '#a5f3fc', 'simMark' => '#0369a1', 'simLine' => '#0369a1',
         ],
+        'turkcell_esim' => [ // Turkcell eSIM: navy, yellow SIM with a navy QR
+            'header' => 'from-blue-800 via-blue-900 to-slate-950', 'glow' => 'bg-yellow-300/30',
+            'selected' => 'border-blue-800 ring-4 ring-yellow-200', 'idle' => 'border-slate-100 hover:border-yellow-300',
+            'cta' => 'bg-yellow-50 text-blue-900 group-hover:bg-blue-900 group-hover:text-yellow-300', 'ctaOn' => 'bg-blue-900 text-yellow-300 shadow-md shadow-blue-900/30',
+            'simBody' => '#fde047', 'simBar' => '#facc15', 'simMark' => '#1e3a8a', 'simLine' => '#1e3a8a',
+        ],
+        'vodafone_esim' => [ // Vodafone eSIM: wine red, white SIM with a red QR
+            'header' => 'from-rose-700 via-red-800 to-stone-900', 'glow' => 'bg-rose-300/25',
+            'selected' => 'border-rose-700 ring-4 ring-rose-100', 'idle' => 'border-slate-100 hover:border-rose-200',
+            'cta' => 'bg-rose-50 text-rose-800 group-hover:bg-rose-700 group-hover:text-white', 'ctaOn' => 'bg-rose-700 text-white shadow-md shadow-rose-700/30',
+            'simBody' => '#ffffff', 'simBar' => '#fecdd3', 'simMark' => '#be123c', 'simLine' => '#be123c',
+        ],
         'esim_other' => [ // any other Turkish eSIM network: green, green QR
             'header' => 'from-emerald-500 via-teal-600 to-cyan-800', 'glow' => 'bg-lime-200/25',
             'selected' => 'border-emerald-500 ring-4 ring-emerald-100', 'idle' => 'border-slate-100 hover:border-emerald-200',

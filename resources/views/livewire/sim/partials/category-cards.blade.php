@@ -9,6 +9,8 @@
         'local' => ['icon' => 'from-red-500 to-rose-700', 'on' => 'border-red-400 bg-red-50/70 ring-4 ring-red-100', 'text' => 'text-red-700', 'sim' => 'physical'],
         'local_fast' => ['icon' => 'from-amber-400 to-orange-600', 'on' => 'border-orange-400 bg-orange-50/70 ring-4 ring-orange-100', 'text' => 'text-orange-700', 'sim' => 'fast'],
         'local_esim' => ['icon' => 'from-violet-500 to-purple-700', 'on' => 'border-violet-400 bg-violet-50/70 ring-4 ring-violet-100', 'text' => 'text-violet-700', 'sim' => 'esim'],
+        'local_turkcell' => ['icon' => 'from-blue-800 to-slate-900 ring-2 ring-yellow-300', 'on' => 'border-blue-700 bg-yellow-50/70 ring-4 ring-yellow-100', 'text' => 'text-blue-900', 'sim' => 'esim'],
+        'local_vodafone' => ['icon' => 'from-rose-700 to-red-900', 'on' => 'border-rose-700 bg-rose-50/70 ring-4 ring-rose-100', 'text' => 'text-rose-800', 'sim' => 'esim'],
         'europe' => ['icon' => 'from-blue-600 to-indigo-800', 'on' => 'border-blue-400 bg-blue-50/70 ring-4 ring-blue-100', 'text' => 'text-blue-700', 'sim' => 'physical'],
         'europe_esim' => ['icon' => 'from-indigo-500 to-violet-800', 'on' => 'border-indigo-400 bg-indigo-50/70 ring-4 ring-indigo-100', 'text' => 'text-indigo-700', 'sim' => 'esim'],
     ];
@@ -22,7 +24,8 @@
         3 => 'grid-cols-2 sm:grid-cols-3',
         4 => 'grid-cols-2 lg:grid-cols-4',
         5 => 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5',
-        default => 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6',
+        6 => 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6',
+        default => 'grid-cols-2 sm:grid-cols-4 xl:grid-cols-7',
     };
 @endphp
 <div class="grid {{ $categoryGrid }} gap-3" role="tablist">
@@ -33,7 +36,7 @@
             $isOpen = $current === $tab;
             $catHint = match (true) {
                 $tab === 'local_fast' => __('messages.sim_tab_hint_fast'),
-                str_ends_with($tab, '_esim') => __('messages.sim_tab_hint_esim'),
+                \App\Models\SimPackage::tabIsEsim($tab) => __('messages.sim_tab_hint_esim'),
                 default => __('messages.sim_tab_hint_physical'),
             };
             $catMinPrice = $catPackages->map(fn ($p) => $p->priceFor(auth()->user()))->min(); // wholesale accounts: their price

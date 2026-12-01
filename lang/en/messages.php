@@ -506,6 +506,8 @@ return [
     'sim_invalid_phone_esim' => 'Invalid number: the eSIM link is only sent by SMS to a 10-digit Turkish mobile number starting with 5 (e.g. 555 123 45 67).',
     'sim_tab_local' => 'Turkey Packages',
     'sim_tab_local_esim' => 'Turkey eSIM',
+    'sim_tab_local_turkcell' => 'Turkcell eSIM',
+    'sim_tab_local_vodafone' => 'Vodafone eSIM',
     'sim_tab_europe' => 'Europe Packages',
     'sim_tab_europe_esim' => 'Europe eSIM',
     'sim_tab_hint_physical' => 'Physical SIM',

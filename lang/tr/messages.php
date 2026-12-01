@@ -505,6 +505,8 @@ return [
     'sim_invalid_phone_esim' => 'Geçersiz numara: eSIM linki yalnızca 5 ile başlayan 10 haneli bir Türk cep numarasına SMS ile gönderilir (örn. 555 123 45 67).',
     'sim_tab_local' => 'Türkiye Paketleri',
     'sim_tab_local_esim' => 'Türkiye E-SIM',
+    'sim_tab_local_turkcell' => 'Turkcell eSIM',
+    'sim_tab_local_vodafone' => 'Vodafone eSIM',
     'sim_tab_europe' => 'Avrupa Paketleri',
     'sim_tab_europe_esim' => 'Avrupa E-SIM',
     'sim_tab_hint_physical' => 'Fiziksel SIM',

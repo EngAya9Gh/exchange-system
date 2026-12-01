@@ -71,7 +71,7 @@
                 <h4 class="text-sm font-black text-slate-600 mb-3 flex items-center gap-2">
                     <span>{{ $regionKey === 'offers' ? '🎁' : SimPackage::tabFlag($regionKey) }}</span>
                     <span>{{ __('messages.sim_tab_' . $regionKey) }}</span>
-                    <span class="text-[11px] font-semibold {{ str_ends_with($regionKey, '_esim') ? 'text-indigo-600' : ($regionKey === 'local_fast' ? 'text-orange-600' : 'text-slate-400') }}">· {{ match (true) { $regionKey === 'offers' => __('messages.sim_tab_hint_offers'), $regionKey === 'local_fast' => __('messages.sim_tab_hint_fast'), str_ends_with($regionKey, '_esim') => __('messages.sim_tab_hint_esim'), default => __('messages.sim_tab_hint_physical') } }}</span>
+                    <span class="text-[11px] font-semibold {{ SimPackage::tabIsEsim($regionKey) ? 'text-indigo-600' : ($regionKey === 'local_fast' ? 'text-orange-600' : 'text-slate-400') }}">· {{ match (true) { $regionKey === 'offers' => __('messages.sim_tab_hint_offers'), $regionKey === 'local_fast' => __('messages.sim_tab_hint_fast'), SimPackage::tabIsEsim($regionKey) => __('messages.sim_tab_hint_esim'), default => __('messages.sim_tab_hint_physical') } }}</span>
                 </h4>
                 <div class="overflow-x-auto -mx-5 sm:mx-0">
                     <table class="w-full text-sm text-start text-slate-600">
