@@ -123,9 +123,12 @@ class PartnerApiTest extends TestCase
         $this->assertSame(SimPackage::active()->count(), $packages->count());
         $this->assertFalse($packages->contains('id', SimPackage::where('is_active', false)->value('id')));
         $five = $packages->firstWhere('id', $this->fiveGb->id);
-        $this->assertSame(['turkey', 'physical', 'Tele CARD', 5, 30, 270, 'TRY', '50XXXXXXXX'],
+        $this->assertSame(['turkey', 'physical', 'Türk Telekom', 5, 30, 270, 'TRY', '50XXXXXXXX'], // shown as Türk Telekom since 2026-12-01
             [$five['region'], $five['type'], $five['network'], $five['data_gb'], $five['validity_days'], $five['price'], $five['currency'], $five['phone_format']]);
         $this->assertArrayNotHasKey('api_code', $five); // no supplier details
+        // Turkcell / Vodafone eSIMs load on «50» lines; other eSIMs take the customer's mobile
+        $this->assertSame('50XXXXXXXX', $packages->firstWhere('id', SimPackage::where('network_name', 'Vodafone')->value('id'))['phone_format']);
+        $this->assertSame('5XXXXXXXXX', $packages->firstWhere('id', SimPackage::where('supplier_code', 'E-SİM Turkiye_5gb_30gun')->value('id'))['phone_format']);
     }
 
     public function test_order_is_charged_sent_and_never_charged_twice(): void

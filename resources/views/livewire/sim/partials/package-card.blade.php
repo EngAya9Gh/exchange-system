@@ -134,8 +134,8 @@
             <svg class="w-14 h-[72px] drop-shadow-[0_10px_14px_rgba(0,0,0,0.35)]" viewBox="0 0 60 78" aria-hidden="true">
                 <path d="M8 1H40L59 20V69A8 8 0 0 1 51 77H8A8 8 0 0 1 0 69V9A8 8 0 0 1 8 1Z" fill="{{ $theme['simBody'] }}" />
                 <rect x="9" y="9" width="18" height="3" rx="1.5" fill="{{ $theme['simBar'] }}" />
-                @if($package->isEsim())
-                    {{-- eSIM: QR-style mark instead of a chip --}}
+                @if($package->isEsim() && !$package->usesLinePrefix())
+                    {{-- eSIM: QR-style mark instead of a chip (Turkcell / Vodafone load on 50 lines: a chip) --}}
                     <g fill="{{ $theme['simMark'] }}">
                         <rect x="12" y="28" width="11" height="11" rx="2" /><rect x="36" y="28" width="11" height="11" rx="2" /><rect x="12" y="51" width="11" height="11" rx="2" />
                         <rect x="27" y="30" width="5" height="5" rx="1" /><rect x="27" y="42" width="5" height="5" rx="1" /><rect x="36" y="45" width="5" height="5" rx="1" />
@@ -183,8 +183,9 @@
     {{-- Details --}}
     <div class="p-5 flex flex-col flex-1 w-full">
         <div class="flex flex-wrap items-center gap-1.5 mb-3">
-            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full {{ $package->isEsim() ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100' : 'bg-amber-50 text-amber-800 ring-1 ring-amber-100' }}">
-                {{ $package->isEsim() ? __('messages.sim_type_esim') : __('messages.sim_type_physical') }}
+            @php $showsAsEsim = $package->isEsim() && !$package->usesLinePrefix(); @endphp
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full {{ $showsAsEsim ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100' : 'bg-amber-50 text-amber-800 ring-1 ring-amber-100' }}">
+                {{ $showsAsEsim ? __('messages.sim_type_esim') : ($package->isEsim() ? __('messages.sim_type_line50') : __('messages.sim_type_physical')) }}
             </span>
             @if($instant)
                 <span class="inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100">

@@ -124,7 +124,7 @@
                 @submit.prevent="Swal.fire({
                     title: @js(__('messages.sim_confirm_title')),
                     text: @js(__('messages.sim_confirm_text', ['package' => $selectedPackage->localized_name, 'price' => SimPackage::formatPrice($selectedPackage->priceFor(auth()->user())), 'phone' => '__PHONE__'])).replace('__PHONE__', (v => {
-                        @if($selectedPackage->isEsim())
+                        @if(!$selectedPackage->usesLinePrefix())
                             return v || '-';
                         @else
                             const d = v.replace(/\D/g, ''), m = d.match(/^(?:0090|90|0)?50(\d{8})$/);
@@ -142,10 +142,10 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div class="md:col-span-2">
                         <label for="sim-phone" class="block text-sm font-bold text-gray-700 mb-2">
-                            {{ $selectedPackage->isEsim() ? __('messages.sim_phone_label_esim') : __('messages.sim_phone_label_physical') }}
+                            {{ $selectedPackage->usesLinePrefix() ? __('messages.sim_phone_label_physical') : __('messages.sim_phone_label_esim') }}
                             <span class="text-rose-500">*</span>
                         </label>
-                        @if($selectedPackage->isEsim())
+                        @if(!$selectedPackage->usesLinePrefix())
                             <input id="sim-phone" type="tel" inputmode="tel" dir="ltr" autocomplete="off" wire:model="phoneNumber"
                                 placeholder="5XX XXX XX XX"
                                 x-data x-init="$nextTick(() => $el.focus())"
@@ -162,7 +162,7 @@
                         @endif
                         <p class="text-xs text-slate-500 mt-2 flex items-start gap-1.5">
                             <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                            {{ $selectedPackage->isEsim() ? __('messages.sim_phone_hint_esim') : __('messages.sim_phone_hint_physical') }}
+                            {{ $selectedPackage->usesLinePrefix() ? __('messages.sim_phone_hint_physical') : __('messages.sim_phone_hint_esim') }}
                         </p>
                         @error('phoneNumber') <span class="text-rose-500 text-xs font-bold mt-1 block">{{ $message }}</span> @enderror
                     </div>
@@ -380,7 +380,7 @@
                     @endif
                 </dl>
 
-                @if($lastOrder->isEsim() && $receiptState !== 'failed')
+                @if($lastOrder->isEsim() && !$lastOrder->package?->usesLinePrefix() && $receiptState !== 'failed')
                     <p class="mx-6 mt-3 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-2.5 flex items-start gap-2">
                         <span aria-hidden="true">📩</span>
                         <span>{{ __('messages.sim_receipt_esim_sms') }}</span>

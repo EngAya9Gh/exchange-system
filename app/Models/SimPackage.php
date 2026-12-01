@@ -26,7 +26,10 @@ class SimPackage extends Model
     public const TABS = ['local', 'local_fast', 'local_esim', 'local_turkcell', 'local_vodafone', 'europe', 'europe_esim'];
 
     /** Categories of eSIM packages (their hint says the install link comes by SMS) */
-    public const ESIM_TABS = ['local_esim', 'local_turkcell', 'local_vodafone', 'europe_esim'];
+    public const ESIM_TABS = ['local_esim', 'europe_esim'];
+
+    /** eSIM categories loaded on «50» lines like the physical packages (owner, 2026-12-01): fixed 50, the customer types 8 digits */
+    public const LINE_PREFIX_TABS = ['local_turkcell', 'local_vodafone'];
 
     /** Categories shown even with no package in them; the others appear once they have packages. */
     public const BASE_TABS = ['local', 'europe'];
@@ -119,6 +122,15 @@ class SimPackage extends Model
     public function isWholesaleFor(?User $buyer): bool
     {
         return $this->priceFor($buyer) < (float) $this->price;
+    }
+
+    /**
+     * The order number is a «50» line, typed as its last 8 digits: every physical package, and the Turkcell /
+     * Vodafone eSIM packages. Every other eSIM takes the customer's full Turkish mobile 5XXXXXXXXX.
+     */
+    public function usesLinePrefix(): bool
+    {
+        return !$this->isEsim() || in_array($this->tabKey(), self::LINE_PREFIX_TABS, true);
     }
 
     public function isEsim(): bool

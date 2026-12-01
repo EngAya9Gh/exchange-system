@@ -44,7 +44,7 @@ class PartnerApiController extends Controller
             'validity_days' => $p->validity_days,
             'price' => $p->priceFor($partner), // a wholesale account sees (and pays) its wholesale price
             'currency' => 'TRY',
-            'phone_format' => $p->isEsim() ? '5XXXXXXXXX' : '50XXXXXXXX',
+            'phone_format' => $p->usesLinePrefix() ? '50XXXXXXXX' : '5XXXXXXXXX',
         ])->values();
 
         return response()->json(['ok' => true, 'packages' => $packages]);
@@ -79,9 +79,9 @@ class PartnerApiController extends Controller
 
         $phone = $this->normalizePhone($package, (string) $request->input('phone'));
         if ($phone === null) {
-            return AuthenticatePartnerApi::error('invalid_phone', $package->isEsim()
-                ? 'eSIM packages need a Turkish mobile number: 10 digits starting with 5 (5XXXXXXXXX).'
-                : 'Physical SIM packages need the line number: 10 digits starting with 50 (50XXXXXXXX).', 422);
+            return AuthenticatePartnerApi::error('invalid_phone', $package->usesLinePrefix()
+                ? 'This package needs the line number: 10 digits starting with 50 (50XXXXXXXX).'
+                : 'eSIM packages need a Turkish mobile number: 10 digits starting with 5 (5XXXXXXXXX).', 422);
         }
 
         try {
@@ -137,10 +137,10 @@ class PartnerApiController extends Controller
         ], $status);
     }
 
-    /** Physical: 50XXXXXXXX (also 05…, +90…, or the last 8 digits). eSIM: any Turkish mobile 5XXXXXXXXX. */
+    /** «50» line packages: 50XXXXXXXX (also 05…, +90…, or the last 8 digits). Other eSIMs: any Turkish mobile 5XXXXXXXXX. */
     protected function normalizePhone(SimPackage $package, string $input): ?string
     {
-        if ($package->isEsim()) {
+        if (!$package->usesLinePrefix()) {
             $digits = BuyPackage::normalizePhone($input);
 
             return preg_match('/^5\d{9}$/', $digits) ? $digits : null;

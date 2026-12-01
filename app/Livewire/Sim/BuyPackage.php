@@ -116,7 +116,7 @@ class BuyPackage extends Component
     {
         $phoneRules = ['bail', 'required', 'string', 'max:30'];
 
-        if ($this->selectedIsPhysical()) {
+        if ($this->selectedUsesLinePrefix()) {
             // "50" is fixed: exactly 8 more digits (a pasted full 50XXXXXXXX number is accepted too)
             $phoneRules[] = function (string $attribute, mixed $value, \Closure $fail) {
                 if (static::lastEightDigits((string) $value) === null) {
@@ -142,10 +142,10 @@ class BuyPackage extends Component
         ];
     }
 
-    protected function selectedIsPhysical(): bool
+    /** «50» line (physical, Turkcell / Vodafone eSIM): the last 8 digits; other eSIMs: the full 5XXXXXXXXX */
+    protected function selectedUsesLinePrefix(): bool
     {
-        return $this->selectedPackageId
-            && SimPackage::whereKey($this->selectedPackageId)->value('sim_type') === SimPackage::TYPE_PHYSICAL;
+        return (bool) ($this->selectedPackageId ? SimPackage::find($this->selectedPackageId)?->usesLinePrefix() : false);
     }
 
     /**
@@ -197,7 +197,7 @@ class BuyPackage extends Component
     {
         $this->validate();
 
-        $phone = $this->selectedIsPhysical()
+        $phone = $this->selectedUsesLinePrefix()
             ? self::PHONE_PREFIX . static::lastEightDigits($this->phoneNumber)
             : static::normalizePhone($this->phoneNumber);
 

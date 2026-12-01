@@ -95,7 +95,9 @@ class SimPackagesTest extends TestCase
         $this->assertSame(180, $this->package(1100)->validity_days);
 
         // Network names as on the supplier panel
-        $this->assertSame(16, SimPackage::where('region', 'local')->where('network_name', 'Tele CARD')->count()); // incl. the 5 HIZLI
+        $this->assertSame(10, SimPackage::where('region', 'local')->where('network_name', 'Tele CARD')->count()); // 5 Tele CARD eSIM + 5 HIZLI
+        // Turkey physical lines are shown as «Türk Telekom» (owner, 2026-12-01); the fast ones stay Tele CARD
+        $this->assertSame(6, SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('network_name', 'Türk Telekom')->count());
         $this->assertSame(3, SimPackage::where('region', 'europe')->where('network_name', 'eSIM')->count());
         $this->assertSame([270, 350, 550, 900, 1100, 1400], SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('is_fast', false)->ordered()->pluck('price')->map(fn ($p) => (int) $p)->all());
         $this->assertSame([350, 400, 550, 900, 1200], SimPackage::where('region', 'local')->where('sim_type', 'esim')->where('network_name', 'Tele CARD')->ordered()->pluck('price')->map(fn ($p) => (int) $p)->all());
@@ -238,7 +240,7 @@ class SimPackagesTest extends TestCase
 
         $order->refresh();
         $this->assertEquals(900, $order->price);
-        $this->assertSame('Tele CARD', $order->network_name);
+        $this->assertSame('Türk Telekom', $order->network_name); // what it was bought as, not the edited 'Other'
         $this->assertSame('باقة تركيا 50 جيجا - شهر (فيزيائية)', $order->package_name_ar);
     }
 
@@ -409,10 +411,10 @@ class SimPackagesTest extends TestCase
         Livewire::actingAs($this->customer)
             ->test(BuyPackage::class)
             ->assertDontSee('باقة أوروبا 20 جيجا')
-            ->assertSeeHtml('<span dir="ltr">Tele CARD</span>')
+            ->assertSeeHtml('<span dir="ltr">Türk Telekom</span>')
             ->call('selectRegion', 'europe')
             ->assertSeeHtml('<span dir="ltr">eSIM</span>')
-            ->assertDontSeeHtml('<span dir="ltr">Tele CARD</span>')
+            ->assertDontSeeHtml('<span dir="ltr">Türk Telekom</span>')
             ->assertSee('باقة أوروبا 20 جيجا - 30 يوم (فيزيائية)')
             ->assertDontSee('باقة تركيا 5 جيجا');
     }
@@ -565,7 +567,7 @@ class SimPackagesTest extends TestCase
                 && $request->hasHeader('Authorization', 'Bearer test-key')
                 && $request['phone'] === '120363431257235608@g.us'
                 && $message === implode("\n", [
-                    '📶 *طلب باقة جديد - Tele CARD*',
+                    '📶 *طلب باقة جديد - Türk Telekom*',
                     '',
                     '👤 *Shop One*',
                     '```5051234567```',             // full number with 50 in one copy block

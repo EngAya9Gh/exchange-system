@@ -102,8 +102,9 @@
                                 @if($order->network_name)
                                     <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-800 text-white" dir="ltr" title="{{ __('messages.sim_network') }}">{{ $order->network_name }}</span>
                                 @endif
-                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {{ $order->isEsim() ? 'bg-indigo-100 text-indigo-700' : 'bg-amber-100 text-amber-800' }}">
-                                    {{ $order->isEsim() ? __('messages.sim_type_esim') : __('messages.sim_type_physical') }}
+                                @php $orderAsEsim = $order->isEsim() && !$order->package?->usesLinePrefix(); @endphp
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {{ $orderAsEsim ? 'bg-indigo-100 text-indigo-700' : 'bg-amber-100 text-amber-800' }}">
+                                    {{ $orderAsEsim ? __('messages.sim_type_esim') : ($order->isEsim() ? __('messages.sim_type_line50') : __('messages.sim_type_physical')) }}
                                 </span>
                                 @if($canManage && $order->package?->supplier_code)
                                     <span class="text-[10px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded" dir="ltr" title="{{ __('messages.sim_supplier_code') }}">{{ $order->package->supplier_code }}</span>

@@ -358,7 +358,7 @@ class SimTwoSuppliersTest extends TestCase
 
     public function test_turk_telekom_esim_packages_load_through_telekomtl(): void
     {
-        $tt = SimPackage::where('network_name', 'Türk Telekom')->ordered()->get();
+        $tt = SimPackage::where('network_name', 'Türk Telekom')->where('sim_type', 'esim')->ordered()->get();
         $this->assertSame([
             'TURKTELEKOM_ESIM_5gb_30gun' => [200, '115', true],
             'TURKTELEKOM_ESIM_10gb_30gun' => [300, '175', true],    // on sale since 2026-11-24 (owner's decision)
@@ -665,7 +665,8 @@ class SimTwoSuppliersTest extends TestCase
         $this->assertSame('local', $this->fiveGb->cardTheme());
         $this->assertSame('fast', $fast->cardTheme());
         $this->assertSame('local_esim', SimPackage::where('supplier_code', 'E-SİM Turkiye_5gb_30gun')->first()->cardTheme());
-        $this->assertSame('tt_esim', SimPackage::where('network_name', 'Türk Telekom')->first()->cardTheme());
+        $this->assertSame('tt_esim', SimPackage::where('network_name', 'Türk Telekom')->where('sim_type', 'esim')->first()->cardTheme());
+        $this->assertSame('local', SimPackage::where('network_name', 'Türk Telekom')->where('sim_type', 'physical')->first()->cardTheme()); // red Turkey lines
         $this->assertSame('europe', SimPackage::where('region', 'europe')->first()->cardTheme());
         $this->assertSame('local_fast', $fast->tabKey());
 
@@ -1077,14 +1078,17 @@ class SimTwoSuppliersTest extends TestCase
             $this->assertTrue($package->is_active);
             $this->assertSame('esim', $package->sim_type);
         }
-        $this->assertSame('باقة Turkcell 20 جيجا - 3 أشهر (eSIM)', $turkcell[4]->name_ar);
+        $this->assertSame('باقة Turkcell 20 جيجا - 3 أشهر', $turkcell[4]->name_ar);          // no «eSIM» (owner, 2026-12-01)
+        $this->assertSame('Turkcell 20 GB - 3 Ay', $turkcell[4]->name_tr);
+        $this->assertSame('20 جيجا إنترنت على شبكة Turkcell، صالحة لمدة 3 أشهر (90 يوماً).', $turkcell[4]->description_ar);
+        $this->assertSame('باقة Vodafone 10 جيجا - 30 يوم', $vodafone[0]->name_ar);
 
         // Own categories and colors
         $this->assertSame('local_turkcell', $turkcell[0]->tabKey());
         $this->assertSame('local_vodafone', $vodafone[0]->tabKey());
         $this->assertSame('turkcell_esim', $turkcell[0]->cardTheme());
         $this->assertSame('vodafone_esim', $vodafone[0]->cardTheme());
-        $this->assertSame('local_esim', SimPackage::where('network_name', 'Türk Telekom')->first()->tabKey()); // unchanged
+        $this->assertSame('local_esim', SimPackage::where('network_name', 'Türk Telekom')->where('sim_type', 'esim')->first()->tabKey()); // unchanged
 
         Livewire::actingAs($this->customer)->test(BuyPackage::class)
             ->assertSee(__('messages.sim_tab_local_turkcell'))
@@ -1100,16 +1104,28 @@ class SimTwoSuppliersTest extends TestCase
             ->call('selectRegion', 'local_esim')
             ->assertDontSee($turkcell[0]->name_ar);                    // not mixed into «eSIM تركيا»
 
-        // An order loads automatically at telekomtl with the panel key, on the customer's number
+        // They load on «50» lines (owner, 2026-12-01): fixed 50, the customer types the last 8 digits
+        $this->assertTrue($turkcell[0]->usesLinePrefix());
+        $this->assertTrue($vodafone[0]->usesLinePrefix());
+        $this->assertFalse(SimPackage::where('supplier_code', 'E-SİM Turkiye_5gb_30gun')->first()->usesLinePrefix()); // OnlineKart: customer's mobile
         KontorApiService::setPrimarySupplier('telekomtl');
         Livewire::actingAs($this->customer)->test(BuyPackage::class)
             ->call('selectPackage', $turkcell[0]->id)
             ->assertSet('region', 'local_turkcell')
-            ->set('phoneNumber', '5321234567')
+            ->assertSee(__('messages.sim_phone_label_physical'))
+            ->assertSee(__('messages.sim_phone_hint_physical'))
+            ->assertSee(__('messages.sim_tab_hint_line50'))
+            ->assertSee(__('messages.sim_type_line50'))
+            ->assertDontSee('(eSIM)')
+            ->set('phoneNumber', '5321234567')                         // a full non-50 number is refused
+            ->call('placeOrder')
+            ->assertHasErrors(['phoneNumber'])
+            ->set('phoneNumber', '51234567')
             ->call('placeOrder')
             ->assertHasNoErrors();
         [$supplier, $request] = $this->sends()->sole();
-        $this->assertSame(['telekomtl', 'Callback', 'eSIM', '95', '5321234567'], [$supplier, $request['operator'], $request['tip'], $request['kontor'], $request['gsmno']]);
+        $this->assertSame(['telekomtl', 'Callback', 'eSIM', '95', '5051234567'], [$supplier, $request['operator'], $request['tip'], $request['kontor'], $request['gsmno']]);
+        $this->assertSame('5051234567', SimOrder::sole()->phone_number);
     }
 
     public function test_customers_cannot_choose_a_supplier(): void
