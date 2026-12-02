@@ -414,12 +414,12 @@ class SimTwoSuppliersTest extends TestCase
 
         // The suppliers screen says which packages depend on the paused supplier
         $exclusive = KontorApiService::overview()['kontor86']['exclusive'];
-        $this->assertContains('باقة تركيا 5 جيجا - 30 يوم (فيزيائية)', $exclusive);
+        $this->assertContains('باقة ترك تلكوم 5 جيجا - 30 يوم (فيزيائية)', $exclusive);
         $this->assertNotContains('باقة Türk Telekom 5 جيجا - 30 يوم (eSIM)', $exclusive);
 
         Livewire::actingAs($this->admin)->test(KontorSettings::class)
             ->assertSee(__('messages.sim_supplier_exclusive_paused', ['count' => count($exclusive), 'supplier' => 'kontor86']))
-            ->assertSee('باقة تركيا 5 جيجا - 30 يوم (فيزيائية)');
+            ->assertSee('باقة ترك تلكوم 5 جيجا - 30 يوم (فيزيائية)');
         Livewire::actingAs($this->admin)->test(\App\Livewire\Sim\Orders::class)
             ->assertSee(__('messages.sim_supplier_manual_now', ['count' => count($exclusive)]));
 
@@ -1126,6 +1126,31 @@ class SimTwoSuppliersTest extends TestCase
         [$supplier, $request] = $this->sends()->sole();
         $this->assertSame(['telekomtl', 'Callback', 'eSIM', '95', '5051234567'], [$supplier, $request['operator'], $request['tip'], $request['kontor'], $request['gsmno']]);
         $this->assertSame('5051234567', SimOrder::sole()->phone_number);
+    }
+
+    public function test_turkey_lines_are_named_turk_telekom_and_turkcell_small_packages_come_back(): void
+    {
+        // «باقات ترك تلكوم»: the card and the line packages (owner, 2026-12-02); fast and eSIM keep «تركيا»
+        $this->assertSame('باقة ترك تلكوم 5 جيجا - 30 يوم (فيزيائية)', $this->fiveGb->name_ar);
+        $this->assertSame('Türk Telekom 5 GB - 30 Gün (Fiziksel)', $this->fiveGb->name_tr);
+        $this->assertSame('باقة تركيا سريعة 10 جيجا - 30 يوم (فيزيائية)', SimPackage::where('is_fast', true)->where('data_gb', 10)->value('name_ar'));
+        $this->assertSame('باقة تركيا 10 جيجا - 30 يوم (eSIM)', SimPackage::where('supplier_code', 'E-SİM Turkiye_10gb_30gun')->value('name_ar'));
+        $this->assertSame('باقة ترك تلكوم 20 جيجا - 30 يوم (فيزيائية)', SimPackage::generateNames('local', 'physical', 20, 30)['name_ar']);
+        Livewire::actingAs($this->customer)->test(BuyPackage::class)->assertSee('باقات ترك تلكوم');
+
+        // Turkcell 2 / 5 GB deleted in production → added again by the migration, linked to telekomtl 95 / 99
+        SimPackage::where('network_name', 'Turkcell')->whereIn('data_gb', [2, 5])->get()->each->delete();
+        $migration = require database_path('migrations/2026_12_02_000001_turk_telekom_names_and_turkcell_small_packages.php');
+        $migration->up();
+        $migration->up(); // idempotent
+        $small = SimPackage::where('network_name', 'Turkcell')->where('validity_days', 30)->whereIn('data_gb', [2, 5])->orderBy('data_gb')->get();
+        $this->assertSame([2, 5], $small->pluck('data_gb')->all());
+        $this->assertSame(['95', '99'], $small->pluck('telekomtl_code')->all());
+        $this->assertSame([175, 300], $small->pluck('price')->map(fn ($p) => (int) $p)->all());
+        $this->assertSame('باقة Turkcell 2 جيجا - 30 يوم', $small[0]->name_ar);
+        $this->assertTrue($small[0]->is_active);
+        $this->assertSame('local_turkcell', $small[0]->tabKey());
+        $this->assertTrue($small[0]->usesLinePrefix());
     }
 
     public function test_customers_cannot_choose_a_supplier(): void

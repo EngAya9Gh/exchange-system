@@ -452,10 +452,13 @@ class SimPackage extends Model
         $isEurope = $region === self::REGION_EUROPE;
         $isEsim = $simType === self::TYPE_ESIM;
 
+        // Turkey lines are «ترك تلكوم» (owner, 2026-12-02); fast and eSIM packages keep «تركيا»
+        $isTurkTelekomLine = !$isEurope && !$isEsim && !$fast;
+
         return [
             'name_ar' => sprintf(
                 'باقة %s%s %d جيجا - %d يوم (%s)',
-                $isEurope ? 'أوروبا' : 'تركيا',
+                $isEurope ? 'أوروبا' : ($isTurkTelekomLine ? 'ترك تلكوم' : 'تركيا'),
                 $fast ? ' سريعة' : '',
                 $dataGb,
                 $validityDays,
@@ -463,7 +466,7 @@ class SimPackage extends Model
             ),
             'name_tr' => sprintf(
                 '%s%s %d GB - %d Gün (%s)',
-                $isEurope ? 'Avrupa' : 'Türkiye',
+                $isEurope ? 'Avrupa' : ($isTurkTelekomLine ? 'Türk Telekom' : 'Türkiye'),
                 $fast ? ' Hızlı' : '',
                 $dataGb,
                 $validityDays,

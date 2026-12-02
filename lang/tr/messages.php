@@ -503,7 +503,7 @@ return [
     'sim_stat_top_hint' => 'Dönemdeki tamamlanan taleplerin payı',
     'sim_stat_orders_count' => ':count talep',
     'sim_invalid_phone_esim' => 'Geçersiz numara: eSIM linki yalnızca 5 ile başlayan 10 haneli bir Türk cep numarasına SMS ile gönderilir (örn. 555 123 45 67).',
-    'sim_tab_local' => 'Türkiye Paketleri',
+    'sim_tab_local' => 'Türk Telekom Paketleri',
     'sim_tab_local_esim' => 'Türkiye E-SIM',
     'sim_tab_local_turkcell' => 'Turkcell',
     'sim_tab_local_vodafone' => 'Vodafone',

@@ -504,7 +504,7 @@ return [
     'sim_stat_top_hint' => 'من الطلبات المكتملة في الفترة',
     'sim_stat_orders_count' => ':count طلب',
     'sim_invalid_phone_esim' => 'رقم غير صالح: يصل رابط الـ eSIM برسالة SMS إلى رقم جوال تركي فقط، مكوّن من 10 أرقام ويبدأ بـ 5 (مثال: 555 123 45 67).',
-    'sim_tab_local' => 'باقات تركيا',
+    'sim_tab_local' => 'باقات ترك تلكوم',
     'sim_tab_local_esim' => 'eSIM تركيا',
     'sim_tab_local_turkcell' => 'تركسل',
     'sim_tab_local_vodafone' => 'فودافون',

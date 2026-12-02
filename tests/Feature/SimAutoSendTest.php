@@ -789,7 +789,7 @@ class SimAutoSendTest extends TestCase
 
     public function test_esim_packages_have_their_own_tab(): void
     {
-        $physical = 'باقة تركيا 10 جيجا - 30 يوم (فيزيائية)';
+        $physical = 'باقة ترك تلكوم 10 جيجا - 30 يوم (فيزيائية)';
         $esim = 'باقة تركيا 10 جيجا - 30 يوم (eSIM)';
 
         $component = Livewire::actingAs($this->customer)->test(BuyPackage::class)

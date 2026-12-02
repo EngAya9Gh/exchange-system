@@ -88,8 +88,8 @@ class SimPackagesTest extends TestCase
         $tenGb = $this->package(350);
         $this->assertSame('physical', $tenGb->sim_type);
         $this->assertSame(10, $tenGb->data_gb);
-        $this->assertSame('باقة تركيا 10 جيجا - 30 يوم (فيزيائية)', $tenGb->name_ar);
-        $this->assertSame('Türkiye 10 GB - 30 Gün (Fiziksel)', $tenGb->name_tr);
+        $this->assertSame('باقة ترك تلكوم 10 جيجا - 30 يوم (فيزيائية)', $tenGb->name_ar);
+        $this->assertSame('Türk Telekom 10 GB - 30 Gün (Fiziksel)', $tenGb->name_tr);
         $this->assertSame('FİZİKSEL Turkiye_20gb_30gun', $this->package(550)->supplier_code);
 
         $this->assertSame(180, $this->package(1100)->validity_days);
@@ -241,7 +241,7 @@ class SimPackagesTest extends TestCase
         $order->refresh();
         $this->assertEquals(900, $order->price);
         $this->assertSame('Türk Telekom', $order->network_name); // what it was bought as, not the edited 'Other'
-        $this->assertSame('باقة تركيا 50 جيجا - شهر (فيزيائية)', $order->package_name_ar);
+        $this->assertSame('باقة ترك تلكوم 50 جيجا - شهر (فيزيائية)', $order->package_name_ar);
     }
 
     public function test_customer_can_order_through_the_buy_screen(): void
@@ -416,7 +416,7 @@ class SimPackagesTest extends TestCase
             ->assertSeeHtml('<span dir="ltr">eSIM</span>')
             ->assertDontSeeHtml('<span dir="ltr">Türk Telekom</span>')
             ->assertSee('باقة أوروبا 20 جيجا - 30 يوم (فيزيائية)')
-            ->assertDontSee('باقة تركيا 5 جيجا');
+            ->assertDontSee('باقة ترك تلكوم 5 جيجا');
     }
 
     public function test_customer_sees_only_own_orders_and_cannot_process_them(): void
@@ -638,7 +638,7 @@ class SimPackagesTest extends TestCase
         $this->assertSame('Paket Talebi Reddedildi', $status->toArray($this->customer)['title']);
         $completed = new SimOrderStatusNotification($order->fresh(), SimOrder::STATUS_COMPLETED);
         $this->assertSame('Paket Aktif Edildi', $completed->toArray($this->customer)['title']);
-        $this->assertStringContainsString('Türkiye 10 GB - 30 Gün (Fiziksel)', $completed->toArray($this->customer)['message']);
+        $this->assertStringContainsString('Türk Telekom 10 GB - 30 Gün (Fiziksel)', $completed->toArray($this->customer)['message']);
     }
 
     public function test_admin_dashboard_renders_sim_tabs_with_pending_badge(): void
