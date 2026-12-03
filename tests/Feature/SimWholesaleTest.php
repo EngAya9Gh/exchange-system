@@ -76,6 +76,8 @@ class SimWholesaleTest extends TestCase
             'FİZİKSEL Turkiye_50gb_30gun' => 620.0,
             'FİZİKSEL Turkiye_50gb_180gun' => 800.0,
             'FİZİKSEL Turkiye_100gb_30gun' => 1300.0,
+            'TURKTELEKOM_LINE_25gb_30gun' => 0.0,     // not in the owner's list
+            'TURKTELEKOM_LINE_30gb_30gun' => 500.0,   // his 30 GB price, set when the package was added (2026-12-03)
         ], SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('is_fast', false)->ordered()->get()
             ->mapWithKeys(fn ($p) => [$p->supplier_code => (float) $p->wholesale_price])->all());
 

@@ -77,11 +77,11 @@ class SimPackagesTest extends TestCase
 
     public function test_initial_price_list_is_seeded_in_arabic_and_turkish(): void
     {
-        $this->assertSame(34, SimPackage::count());
+        $this->assertSame(36, SimPackage::count());
         $this->assertSame(5, SimPackage::where('is_fast', true)->where('is_active', true)->count()); // HIZLI, on sale at the owner's prices (2026-11-26)
         $this->assertSame(20, SimPackage::where('sim_type', 'esim')->count()); // Turkey E-SİM: 5 Tele CARD (2026-11-13) + 7 Türk Telekom (2026-11-22) + 6 Turkcell + 2 Vodafone (2026-12-01)
         $this->assertSame(0, SimPackage::where('sim_type', 'esim')->where('region', 'europe')->count());
-        $this->assertSame(31, SimPackage::where('region', 'local')->count());
+        $this->assertSame(33, SimPackage::where('region', 'local')->count());
         $this->assertSame(3, SimPackage::where('region', 'europe')->count());
 
         // 350 ₺ is the physical 10 GB package (FİZİKSEL Turkiye_10gb_30gun)
@@ -97,9 +97,9 @@ class SimPackagesTest extends TestCase
         // Network names as on the supplier panel
         $this->assertSame(10, SimPackage::where('region', 'local')->where('network_name', 'Tele CARD')->count()); // 5 Tele CARD eSIM + 5 HIZLI
         // Turkey physical lines are shown as «Türk Telekom» (owner, 2026-12-01); the fast ones stay Tele CARD
-        $this->assertSame(6, SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('network_name', 'Türk Telekom')->count());
+        $this->assertSame(8, SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('network_name', 'Türk Telekom')->count()); // + 25 / 30 GB (2026-12-03)
         $this->assertSame(3, SimPackage::where('region', 'europe')->where('network_name', 'eSIM')->count());
-        $this->assertSame([270, 350, 550, 900, 1100, 1400], SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('is_fast', false)->ordered()->pluck('price')->map(fn ($p) => (int) $p)->all());
+        $this->assertSame([270, 350, 550, 900, 1100, 1400, 600, 600], SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('is_fast', false)->ordered()->pluck('price')->map(fn ($p) => (int) $p)->all());
         $this->assertSame([350, 400, 550, 900, 1200], SimPackage::where('region', 'local')->where('sim_type', 'esim')->where('network_name', 'Tele CARD')->ordered()->pluck('price')->map(fn ($p) => (int) $p)->all());
         $this->assertSame([500, 750, 1000], SimPackage::where('region', 'europe')->ordered()->pluck('price')->map(fn ($p) => (int) $p)->all());
     }

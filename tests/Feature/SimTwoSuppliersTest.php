@@ -783,7 +783,7 @@ class SimTwoSuppliersTest extends TestCase
     {
         $unlinked = SimPackage::active()->get()->reject(fn (SimPackage $p) => $p->isApiReady())->pluck('supplier_code')->all();
         $this->assertSame([], $unlinked);
-        $this->assertSame(34, SimPackage::active()->count()); // incl. the 5 HIZLI (2026-11-26), 6 Turkcell + 2 Vodafone eSIMs (2026-12-01)
+        $this->assertSame(36, SimPackage::active()->count()); // incl. the 5 HIZLI (2026-11-26), 6 Turkcell + 2 Vodafone (2026-12-01), TT 25/30 GB lines (2026-12-03)
     }
 
     public function test_tele_card_lines_load_from_telekomtl_while_kontor86_is_paused(): void
@@ -812,6 +812,7 @@ class SimTwoSuppliersTest extends TestCase
         $this->assertSame([
             'FİZİKSEL Turkiye_5gb_30gun' => '115', 'FİZİKSEL Turkiye_10gb_30gun' => '175', 'FİZİKSEL Turkiye_20gb_30gun' => '330',
             'FİZİKSEL Turkiye_50gb_30gun' => '590', 'FİZİKSEL Turkiye_50gb_180gun' => '2000', 'FİZİKSEL Turkiye_100gb_30gun' => '1600',
+            'TURKTELEKOM_LINE_25gb_30gun' => '440', 'TURKTELEKOM_LINE_30gb_30gun' => '480',
         ], SimPackage::where('sim_type', 'physical')->where('region', 'local')->where('is_fast', false)->whereNotNull('supplier_code')->ordered()->pluck('telekomtl_code', 'supplier_code')->all());
         // Tele CARD eSIM packages load from OnlineKart eSIM at telekomtl (2026-11-25)
         $this->assertSame('777', SimPackage::where('supplier_code', 'E-SİM Turkiye_5gb_30gun')->value('telekomtl_code'));
@@ -1151,6 +1152,44 @@ class SimTwoSuppliersTest extends TestCase
         $this->assertTrue($small[0]->is_active);
         $this->assertSame('local_turkcell', $small[0]->tabKey());
         $this->assertTrue($small[0]->usesLinePrefix());
+    }
+
+    public function test_vodafone_and_turkcell_packages_are_isolated_however_they_were_added(): void
+    {
+        // Production-like: added by hand as physical, network typed «Türk Telekom» or left empty
+        $byName = $this->teacherPackage(10, 30, 320, ['name_ar' => 'باقة ترك تلكوم 10 جيجا - 30 يوم (فيزيائية)', 'name_tr' => 'Vodafone 10 GB', 'network_name' => 'Türk Telekom']);
+        $byProduct = $this->teacherPackage(20, 30, 520, ['name_ar' => 'باقة 20 جيجا', 'name_tr' => 'Paket 20 GB',
+            'telekomtl_operator' => 'Callback', 'telekomtl_tip' => 'eSIM', 'telekomtl_code' => '200.04']); // telekomtl's Vodafone 20 GB
+        $byArabic = $this->teacherPackage(5, 30, 200, ['name_ar' => 'باقة تركسل 5 جيجا', 'name_tr' => 'Paket 5 GB']);
+        $ordinary = $this->teacherPackage(30, 30, 550); // «الاستاذ», a Türk Telekom line
+
+        $this->assertSame('local_vodafone', $byName->tabKey());
+        $this->assertSame('local_vodafone', $byProduct->tabKey());
+        $this->assertSame('local_turkcell', $byArabic->tabKey());
+        $this->assertSame('local', $ordinary->tabKey());
+        $this->assertSame('vodafone_esim', $byProduct->cardTheme());
+        $this->assertTrue($byProduct->usesLinePrefix());
+
+        // The migration gives them their network name back, and the brand instead of «ترك تلكوم»
+        (require database_path('migrations/2026_12_03_000001_isolate_vodafone_turkcell_and_add_tt_lines.php'))->up();
+        $this->assertSame(['Vodafone', 'باقة Vodafone 10 جيجا - 30 يوم (فيزيائية)'], [$byName->fresh()->network_name, $byName->fresh()->name_ar]);
+        $this->assertSame('Vodafone', $byProduct->fresh()->network_name);
+        $this->assertSame('Turkcell', $byArabic->fresh()->network_name);
+        $this->assertNotSame('Vodafone', $ordinary->fresh()->network_name);
+        $this->assertSame(2, SimPackage::where('supplier_code', 'like', 'TURKTELEKOM_LINE_%')->count()); // not added twice
+
+        // The Türk Telekom card shows the new 25 / 30 GB, the Vodafone card shows the hand-added ones
+        Livewire::actingAs($this->customer)->test(BuyPackage::class)
+            ->assertSee('باقة ترك تلكوم 25 جيجا - 30 يوم (فيزيائية)')
+            ->assertSee('باقة ترك تلكوم 30 جيجا - 30 يوم (فيزيائية)')
+            ->assertDontSee('باقة Vodafone 10 جيجا - 30 يوم (فيزيائية)')
+            ->call('selectRegion', 'local_vodafone')
+            ->assertSee('باقة Vodafone 10 جيجا - 30 يوم (فيزيائية)')
+            ->assertSee('باقة 20 جيجا');
+        $thirty = SimPackage::where('supplier_code', 'TURKTELEKOM_LINE_30gb_30gun')->sole();
+        $this->assertSame(['Callback', 'eSIM', '480'], $thirty->productKey('telekomtl'));
+        $this->assertEquals(600, $thirty->price);
+        $this->assertEquals(500, $thirty->wholesale_price);
     }
 
     public function test_customers_cannot_choose_a_supplier(): void

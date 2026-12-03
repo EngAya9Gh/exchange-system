@@ -100,6 +100,8 @@ class SimAutoSendTest extends TestCase
             'FİZİKSEL Turkiye_50gb_30gun' => '26260',
             'FİZİKSEL Turkiye_50gb_180gun' => '26270',
             'FİZİKSEL Turkiye_100gb_30gun' => '26265', // added 2026-11-17 at 1400 ₺
+            'TURKTELEKOM_LINE_25gb_30gun' => '26255',  // added 2026-12-03 (kontor86 backup)
+            'TURKTELEKOM_LINE_30gb_30gun' => '26257',
         ], $codes);
         $this->assertEquals(1400, SimPackage::where('supplier_code', 'FİZİKSEL Turkiye_100gb_30gun')->value('price'));
 

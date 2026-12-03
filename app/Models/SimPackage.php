@@ -147,15 +147,46 @@ class SimPackage extends Model
         if ($this->is_fast && !$this->isEsim() && $this->region === self::REGION_LOCAL) {
             return 'local_fast';
         }
-        // Turkcell and Vodafone eSIMs have their own category cards («eSIM تركسل», «eSIM فودافون»)
-        if ($this->isEsim() && $this->region === self::REGION_LOCAL) {
-            $network = static::networkKey($this->network_name);
-            if (in_array($network, ['turkcell', 'vodafone'], true)) {
-                return 'local_' . $network;
-            }
+        // Turkcell and Vodafone packages have their own category cards («تركسل», «فودافون»), however they were added
+        if ($this->region === self::REGION_LOCAL && ($brand = $this->brandKey()) !== '') {
+            return 'local_' . $brand;
         }
 
         return $this->region . ($this->isEsim() ? '_esim' : '');
+    }
+
+    /** Words that make a Turkey package a Turkcell / Vodafone one (network, linked product or name) */
+    public const BRAND_WORDS = [
+        'turkcell' => ['turkcell', 'تركسل'],
+        'vodafone' => ['vodafone', 'فودافون', 'vdf'],
+    ];
+
+    /**
+     * «turkcell» / «vodafone» when this package belongs to that network: its network name, the telekomtl product it
+     * is linked to, or its name says so; '' otherwise. (Owner, 2026-12-03: Vodafone packages added by hand, physical or
+     * with another network name, sat in the Türk Telekom card.)
+     */
+    public function brandKey(): string
+    {
+        $product = $this->telekomtl_code ? static::findSupplierProduct('telekomtl', $this->telekomtl_tip, $this->telekomtl_code) : null;
+        $haystacks = [
+            static::networkKey($this->network_name),
+            static::networkKey($product['network'] ?? ''),
+            mb_strtolower((string) $this->name_ar),
+            mb_strtolower((string) $this->name_tr),
+        ];
+
+        foreach (self::BRAND_WORDS as $brand => $words) {
+            foreach ($haystacks as $haystack) {
+                foreach ($words as $word) {
+                    if ($haystack !== '' && str_contains($haystack, $word)) {
+                        return $brand;
+                    }
+                }
+            }
+        }
+
+        return '';
     }
 
     /**
@@ -172,6 +203,9 @@ class SimPackage extends Model
         }
         if ($this->region === self::REGION_EUROPE) {
             return $this->isEsim() ? 'europe_esim' : 'europe';
+        }
+        if (($brand = $this->brandKey()) !== '') {
+            return $brand . '_esim'; // Turkcell / Vodafone colors, physical or eSIM
         }
         if (!$this->isEsim()) {
             return 'local';
