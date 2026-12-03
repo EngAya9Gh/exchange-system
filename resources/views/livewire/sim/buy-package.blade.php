@@ -257,10 +257,11 @@
                 'checking' => ['halo' => 'bg-emerald-100', 'circle' => 'bg-emerald-500', 'icon' => 'check', 'pill' => 'bg-amber-100 text-amber-800', 'title' => 'sim_receipt_title_sent', 'status' => 'sim_receipt_state_checking'],
                 'manual' => ['halo' => 'bg-emerald-100', 'circle' => 'bg-emerald-500', 'icon' => 'check', 'pill' => 'bg-emerald-100 text-emerald-700', 'title' => 'sim_receipt_title_sent', 'status' => 'sim_status_completed', 'desc' => 'sim_receipt_desc_queued'],
                 'queued' => ['halo' => 'bg-amber-100', 'circle' => 'bg-amber-500', 'icon' => 'clock', 'pill' => 'bg-amber-100 text-amber-800', 'title' => 'sim_receipt_title_received', 'status' => 'sim_status_pending'],
+                'waiting' => ['halo' => 'bg-amber-100', 'circle' => 'bg-amber-500', 'icon' => 'clock', 'pill' => 'bg-amber-100 text-amber-800', 'title' => 'sim_receipt_title_received', 'status' => 'sim_status_waiting'],
                 'loaded' => ['halo' => 'bg-emerald-100', 'circle' => 'bg-emerald-500', 'icon' => 'double', 'pill' => 'bg-emerald-100 text-emerald-700', 'title' => 'sim_receipt_title_loaded', 'status' => 'sim_status_loaded'],
                 'failed' => ['halo' => 'bg-rose-100', 'circle' => 'bg-rose-500', 'icon' => 'x', 'pill' => 'bg-rose-100 text-rose-700', 'title' => 'sim_receipt_title_failed', 'status' => 'sim_status_rejected'],
             ][$receiptState];
-            $receiptOpen = in_array($receiptState, ['loading', 'checking', 'queued'], true);
+            $receiptOpen = in_array($receiptState, ['loading', 'checking', 'queued', 'waiting'], true);
             $receiptCharged = (float) $lastOrder->charged_amount;
             $receiptReason = $receiptState === 'failed' && filled($lastOrder->api_message) ? SimOrder::publicSupplierReason($lastOrder->api_message) : null;
             $receiptCopy = implode("\n", [

@@ -94,6 +94,7 @@ class BuyPackage extends Component
             $order->status === SimOrder::STATUS_REJECTED => 'failed',
             $order->api_status === SimOrder::API_SUCCESS => 'loaded',
             $order->api_status === SimOrder::API_UNKNOWN => 'checking',
+            $order->api_status === SimOrder::API_WAITING_BALANCE => 'waiting',
             $order->api_status === SimOrder::API_PROCESSING => 'loading',
             $order->status === SimOrder::STATUS_COMPLETED => 'manual',
             default => 'queued',

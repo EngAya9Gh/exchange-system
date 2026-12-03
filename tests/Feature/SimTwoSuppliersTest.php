@@ -171,16 +171,41 @@ class SimTwoSuppliersTest extends TestCase
         $this->assertStringContainsString('↪️ ' . __('messages.sim_group_supplier_refused', ['supplier' => 'kontor86', 'details' => 'Aktif Kontor callbacktelecard26240']), $this->groupMessage());
     }
 
-    public function test_no_balance_anywhere_refunds_and_inactive_everywhere_goes_manual(): void
+    public function test_no_balance_anywhere_puts_the_order_on_hold_and_inactive_everywhere_goes_manual(): void
     {
         $this->send = [
             'kontor86' => 'OK|3|Bu İşlem İçin Bakiyeniz Yeterli Değildir. - BAK=35.0000 AL=215.00|215.00|',
             'telekomtl' => 'OK|3|Bu İşlem İçin Bakiyeniz Yeterli Değildir. - BAK=10.0000 AL=210.00|210.00|',
         ];
-        $refunded = app(SimOrderService::class)->placeOrder($this->customer, $this->fiveGb->id, '5051234567');
+        $waiting = app(SimOrderService::class)->placeOrder($this->customer, $this->fiveGb->id, '5051234567');
+        $this->assertSame(SimOrder::STATUS_COMPLETED, $waiting->status);              // owner, 2026-12-03: not cancelled
+        $this->assertSame(SimOrder::API_WAITING_BALANCE, $waiting->api_status);
+        $this->assertEquals(730, $this->customer->fresh()->balance);
+        $this->assertCount(2, $waiting->apiRefusals());
+        $this->assertStringContainsString('⏳', $this->groupMessage());
+
+        // «🔁 إعادة الإرسال الآن» while both are still empty: tried again, stays on hold, no group message
+        $groupMessages = Http::recorded(fn (Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->count();
+        Livewire::actingAs($this->admin)->test(Orders::class)
+            ->assertSee(__('messages.sim_api_state_waiting'))
+            ->call('resendWaiting', $waiting->id)
+            ->assertSee(__('messages.sim_api_still_waiting', ['number' => $waiting->order_number]));
+        $this->assertSame(SimOrder::API_WAITING_BALANCE, $waiting->fresh()->api_status);
+        $this->assertSame($groupMessages, Http::recorded(fn (Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->count());
+
+        // Topped up: the button sends it (first supplier in line that accepts)
+        $this->send['kontor86'] = 'OK|1|Talebiniz İşleme Alınmıştır.|215.00|12000.0000';
+        Livewire::actingAs($this->admin)->test(Orders::class)->call('resendWaiting', $waiting->id);
+        $this->assertSame(SimOrder::API_PROCESSING, $waiting->fresh()->api_status);
+        $this->assertSame('kontor86', $waiting->fresh()->api_supplier);
+        $this->assertStringContainsString(__('messages.sim_group_waiting_resent', [], 'ar'), $this->groupMessage());
+        $this->assertEquals(730, $this->customer->fresh()->balance);              // charged once
+        $this->send['kontor86'] = 'OK|3|Bu İşlem İçin Bakiyeniz Yeterli Değildir. - BAK=35.0000 AL=215.00|215.00|';
+
+        // Credentials wrong everywhere: topping up would not help → refunded as before
+        $this->send = ['kontor86' => 'NOK|API_BAGLANTI_HATASI', 'telekomtl' => 'NOK|API_BAGLANTI_HATASI'];
+        $refunded = app(SimOrderService::class)->placeOrder($this->customer, $this->fiveGb->id, '5051234569');
         $this->assertSame(SimOrder::STATUS_REJECTED, $refunded->status);
-        $this->assertEquals(1000, $this->customer->fresh()->balance);
-        $this->assertCount(2, $refunded->apiRefusals());
 
         $this->send = ['kontor86' => 'OK|3|Aktif Kontor x|0.00|', 'telekomtl' => 'OK|3|Aktif Kontor y|0.00|'];
         $manual = app(SimOrderService::class)->placeOrder($this->customer, $this->fiveGb->id, '5051234568');
@@ -909,8 +934,13 @@ class SimTwoSuppliersTest extends TestCase
         $order = app(SimOrderService::class)->placeOrder($this->customer, $this->fiveGb->id, '5051234567', null, null, null, 'kontor86');
 
         $this->assertSame(['kontor86'], $this->sends()->map(fn ($s) => $s[0])->all()); // telekomtl never tried
-        $this->assertSame(SimOrder::STATUS_REJECTED, $order->fresh()->status);         // refunded
-        $this->assertEquals(1000, $this->customer->fresh()->balance);
+        $this->assertSame(SimOrder::API_WAITING_BALANCE, $order->fresh()->api_status);   // on hold for kontor86 (2026-12-03)
+        $this->assertEquals(730, $this->customer->fresh()->balance);
+
+        // Sent again to kontor86 only, even while telekomtl could load it
+        $this->send['kontor86'] = 'OK|1|Talebiniz İşleme Alınmıştır.|215.00|12000.0000';
+        $this->assertSame(SimOrder::API_PROCESSING, app(SimOrderService::class)->retryWaitingOrder($order->fresh(), false));
+        $this->assertSame(['kontor86', 'kontor86'], $this->sends()->map(fn ($s) => $s[0])->values()->all());
     }
 
     public function test_a_supplier_that_does_not_carry_the_package_cannot_be_chosen(): void

@@ -177,9 +177,24 @@ class PartnerApiTest extends TestCase
         $this->api('GET', '/orders/ORDER-1001', [], $other->issueApiToken())->assertStatus(404)->assertJsonPath('error.code', 'order_not_found');
     }
 
-    public function test_refused_order_is_failed_refunded_and_hides_supplier_details(): void
+    public function test_no_supplier_balance_keeps_the_order_pending_and_hides_supplier_details(): void
     {
         $this->sendReply = 'OK|3|Bu İşlem İçin Bakiyeniz Yeterli Değildir. - BAK=35.0000 AL=215.00|215.00|';
+
+        // Owner, 2026-12-03: on hold until the supplier is topped up, never cancelled for that
+        $response = $this->order()->assertStatus(201)
+            ->assertJsonPath('order.status', 'pending')
+            ->assertJsonPath('order.charged', 270)
+            ->assertJsonPath('balance.balance', 730);
+
+        $this->assertStringNotContainsString('BAK=', $response->getContent());
+        $this->assertStringNotContainsString('kontor86', $response->getContent());
+        $this->assertStringNotContainsString('Bakiyeniz', $response->getContent());
+    }
+
+    public function test_refused_order_is_failed_refunded_and_hides_supplier_details(): void
+    {
+        $this->sendReply = 'OK|3|Numara hatalı - AL=215.00|0.00|'; // refused because of the order itself
 
         $response = $this->order()->assertStatus(201)
             ->assertJsonPath('order.status', 'failed')
@@ -187,7 +202,7 @@ class PartnerApiTest extends TestCase
             ->assertJsonPath('balance.balance', 1000);
 
         $this->assertNotEmpty($response->json('order.failure_reason'));
-        $this->assertStringNotContainsString('BAK=', $response->getContent());
+        $this->assertStringNotContainsString('AL=', $response->getContent());
         $this->assertStringNotContainsString('kontor86', $response->getContent());
         $this->assertStringNotContainsString('215', (string) $response->json('order.failure_reason'));
     }

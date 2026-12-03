@@ -236,6 +236,24 @@ class Orders extends Component
     }
 
     /** Ask kontor86 now about an automatic load that is still open (also runs every minute in the background). */
+    /** «🔁 إعادة الإرسال الآن» on a waiting order («معلّق», no supplier balance): sends it right away. */
+    public function resendWaiting(int $orderId): void
+    {
+        abort_unless($this->canManage(), 403);
+
+        $order = SimOrder::findOrFail($orderId);
+        try {
+            $state = app(SimOrderService::class)->retryWaitingOrder($order, false);
+            $order->refresh();
+            session()->flash($state === SimOrder::API_WAITING_BALANCE ? 'sim_error' : 'sim_success', $state === SimOrder::API_WAITING_BALANCE
+                ? __('messages.sim_api_still_waiting', ['number' => $order->order_number])
+                : __('messages.sim_api_resent', ['number' => $order->order_number, 'state' => __('messages.sim_api_state_' . ($state ?: 'manual'))]));
+        } catch (\Throwable $e) {
+            Log::error('SIM waiting resend failed: ' . $e->getMessage(), ['order_id' => $orderId]);
+            session()->flash('sim_error', __('messages.sim_order_error_generic'));
+        }
+    }
+
     public function checkSupplier(int $orderId): void
     {
         abort_unless($this->canManage(), 403);

@@ -42,6 +42,21 @@ class CheckSimApiOrdersCommand extends Command
             ->limit(30)
             ->get();
 
+        // Waiting for supplier balance («معلّق»): sent again once a supplier carrying it is topped up (checked every 5 min)
+        $waiting = SimOrder::where('api_status', SimOrder::API_WAITING_BALANCE)
+            ->where('status', '!=', SimOrder::STATUS_REJECTED)
+            ->where(fn ($q) => $q->whereNull('api_checked_at')->orWhere('api_checked_at', '<=', now()->subMinutes(5)))
+            ->orderBy('id')
+            ->limit(20)
+            ->get();
+        foreach ($waiting as $order) {
+            try {
+                $this->line("{$order->order_number}: " . ($service->retryWaitingOrder($order) ?? 'manual'));
+            } catch (\Throwable $e) {
+                $this->error("{$order->order_number}: " . $e->getMessage());
+            }
+        }
+
         foreach ($orders->concat($loaded) as $order) {
             try {
                 $state = $service->checkSupplierStatus($order);

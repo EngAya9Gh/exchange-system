@@ -21,6 +21,11 @@ class SimOrder extends Model
     public const API_FAILED = 'failed';         // refused / cancelled → refunded
     public const API_UNKNOWN = 'unknown';       // outcome not known yet → must be checked, never refunded blindly
     public const API_OPEN_STATES = [self::API_PROCESSING, self::API_UNKNOWN];
+    /**
+     * Refused because the supplier account has no balance (owner, 2026-12-03): the paid order is NOT cancelled, it waits
+     * («معلّق») and sims:check-api sends it again once a supplier carrying it has enough balance (or «إعادة الإرسال»).
+     */
+    public const API_WAITING_BALANCE = 'waiting_balance';
 
     protected $fillable = [
         'order_number',
@@ -126,7 +131,8 @@ class SimOrder extends Model
     {
         return match (true) {
             $this->status === self::STATUS_REJECTED => 'failed',
-            $this->status === self::STATUS_PENDING, in_array($this->api_status, self::API_OPEN_STATES, true) => 'pending',
+            $this->status === self::STATUS_PENDING, in_array($this->api_status, self::API_OPEN_STATES, true),
+            $this->api_status === self::API_WAITING_BALANCE => 'pending',
             default => 'success',
         };
     }

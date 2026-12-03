@@ -32,6 +32,7 @@ class SimAutoSendTest extends TestCase
     /** What the fake supplier answers next (string body, or 'TIMEOUT') */
     protected string $sendReply = 'OK|1|Talebiniz İşleme Alınmıştır.|220.00';
     protected string $checkReply = '';
+    protected string $balanceReply = 'OK|2000.00|0.00';
 
     protected function setUp(): void
     {
@@ -68,7 +69,7 @@ class SimAutoSendTest extends TestCase
                 return Http::response($this->checkReply);
             }
             if (str_contains($url, 'bakiye_kontrol.php')) {
-                return Http::response('OK|2000.00|0.00');
+                return Http::response($this->balanceReply);
             }
             if (str_contains($url, 'provider.wakeel.cc')) {
                 return Http::response(['status' => true]);
@@ -169,7 +170,7 @@ class SimAutoSendTest extends TestCase
         $this->assertStringContainsString('❌ فشل التحميل التلقائي (PAKET_BULUNAMADI) وتم إرجاع المبلغ للزبون', $this->groupMessage());
     }
 
-    public function test_low_supplier_balance_refunds_without_showing_our_balance_or_cost(): void
+    public function test_low_supplier_balance_puts_the_order_on_hold_without_showing_our_balance_or_cost(): void
     {
         // Exact live answer 2026-11-10
         $this->sendReply = 'OK|3|Bu İşlem İçin Bakiyeniz Yeterli Değildir. - BAK=35.0000 AL=220.00|220.00|';
@@ -178,12 +179,15 @@ class SimAutoSendTest extends TestCase
             ->call('selectPackage', $this->fiveGb->id)
             ->set('phoneNumber', '51234567')
             ->call('placeOrder')
-            ->assertHasErrors('order')
-            ->assertSee(__('messages.sim_api_failed_customer', ['reason' => __('messages.sim_api_supplier_unavailable')]));
+            ->assertHasNoErrors()                                       // owner, 2026-12-03: not cancelled any more
+            ->assertSee(__('messages.sim_receipt_desc_waiting'))
+            ->assertSee(__('messages.sim_status_waiting'));
 
         $order = SimOrder::sole();
-        $this->assertEquals(1000, $this->customer->fresh()->balance); // refunded
-        $this->assertSame(SimOrder::API_FAILED, $order->api_status);
+        $this->assertEquals(730, $this->customer->fresh()->balance);   // paid, kept for the order
+        $this->assertSame(SimOrder::STATUS_COMPLETED, $order->status);
+        $this->assertSame(SimOrder::API_WAITING_BALANCE, $order->api_status);
+        $this->assertSame('pending', $order->partnerStatus());
         $this->assertStringContainsString('BAK=35', $order->api_message); // raw reason kept for the team
 
         // Never visible to the buyer: not on screen, not in the order notes, not in their orders list
@@ -191,10 +195,32 @@ class SimAutoSendTest extends TestCase
             $component->assertDontSee($secret);
             $this->assertStringNotContainsString($secret, (string) $order->admin_notes);
         }
-        Livewire::actingAs($this->customer)->test(Orders::class)->assertDontSee('BAK=')->assertDontSee('Bakiyeniz');
+        Livewire::actingAs($this->customer)->test(Orders::class)
+            ->assertSee(__('messages.sim_status_waiting'))
+            ->assertDontSee('BAK=')->assertDontSee('Bakiyeniz');
 
-        // The team is alerted in the group that the account balance is too low
-        $this->assertStringContainsString('🚨 رصيد حساب kontor86 غير كافٍ لإتمام التحميل', $this->groupMessage());
+        // The team sees it is on hold in the group
+        $this->assertStringContainsString('⏳ ' . __('messages.sim_group_api_waiting_balance', ['supplier' => 'kontor86', 'details' => $order->api_message], 'ar'), $this->groupMessage());
+
+        // Cron while the account is still empty: no new send attempt, still on hold
+        $this->balanceReply = 'OK|35.00|0.00';
+        SimOrder::whereKey($order->id)->update(['api_checked_at' => now()->subMinutes(10)]); // as if the last check was 10 min ago
+        $this->artisan('sims:check-api')->assertSuccessful();
+        $this->assertSame(SimOrder::API_WAITING_BALANCE, $order->fresh()->api_status);
+        $this->assertCount(1, Http::recorded(fn (Request $r) => str_contains($r->url(), 'tl_servis.php')));
+
+        // Topped up: the cron sends it by itself and tells the group
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->balanceReply = 'OK|2000.00|0.00';
+        $this->sendReply = 'OK|1|Talebiniz İşleme Alınmıştır.|220.00|1780.0000';
+        SimOrder::whereKey($order->id)->update(['api_checked_at' => now()->subMinutes(10)]); // as if the last check was 10 min ago
+        $this->artisan('sims:check-api')->assertSuccessful();
+        $order->refresh();
+        $this->assertSame(SimOrder::API_PROCESSING, $order->api_status);
+        $this->assertEquals(220, $order->api_cost);
+        $this->assertEquals(730, $this->customer->fresh()->balance);   // charged once
+        $this->assertStringContainsString('▶️ *' . __('messages.sim_group_waiting_resent', [], 'ar') . '*', $this->groupMessage());
+        $this->assertStringContainsString('🤖 جاري التحميل', $this->groupMessage());
     }
 
     public function test_public_reason_keeps_normal_supplier_reasons(): void

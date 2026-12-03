@@ -155,6 +155,12 @@
                                     <span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span>
                                     {{ __('messages.sim_status_loading') }}
                                 </span>
+                            @elseif($order->status === SimOrder::STATUS_COMPLETED && $order->api_status === SimOrder::API_WAITING_BALANCE)
+                                {{-- Paid, waiting for the supplier account to be topped up; sent automatically then --}}
+                                <span class="inline-flex items-center gap-1.5 bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                    {{ __('messages.sim_status_waiting') }}
+                                </span>
                             @elseif($order->status === SimOrder::STATUS_COMPLETED && $order->api_status === SimOrder::API_SUCCESS)
                                 <span class="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-1 rounded-full">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
@@ -176,6 +182,7 @@
                                         SimOrder::API_SUCCESS => ['bg-indigo-100 text-indigo-700', '🤖 ' . __('messages.sim_api_state_success')],
                                         SimOrder::API_PROCESSING => ['bg-sky-100 text-sky-700', '🤖 ' . __('messages.sim_api_state_processing')],
                                         SimOrder::API_UNKNOWN => ['bg-amber-100 text-amber-800', '⚠️ ' . __('messages.sim_api_state_unknown')],
+                                        SimOrder::API_WAITING_BALANCE => ['bg-amber-100 text-amber-900', '⏳ ' . __('messages.sim_api_state_waiting')],
                                         SimOrder::API_FAILED => ['bg-rose-100 text-rose-700', '❌ ' . __('messages.sim_api_state_failed')],
                                         default => ['bg-slate-100 text-slate-500', '✋ ' . __('messages.sim_api_manual')],
                                     };
@@ -189,6 +196,14 @@
                                         <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800" title="{{ __('messages.sim_supplier_chosen_badge') }}">🎯 {{ __('messages.sim_supplier_chosen_badge') }}</span>
                                     @elseif($order->api_supplier_forced)
                                         <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">✋ {{ __('messages.sim_manual_chosen_badge') }}</span>
+                                    @endif
+                                    @if($order->api_status === SimOrder::API_WAITING_BALANCE && $order->status !== SimOrder::STATUS_REJECTED)
+                                        <button type="button" wire:click="resendWaiting({{ $order->id }})" wire:loading.attr="disabled" wire:target="resendWaiting({{ $order->id }})"
+                                            title="{{ __('messages.sim_api_resend_hint') }}"
+                                            class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white hover:bg-amber-600 transition disabled:opacity-50">
+                                            <span wire:loading.remove wire:target="resendWaiting({{ $order->id }})">🔁 {{ __('messages.sim_api_resend_now') }}</span>
+                                            <span wire:loading wire:target="resendWaiting({{ $order->id }})">…</span>
+                                        </button>
                                     @endif
                                     @if(in_array($order->api_status, SimOrder::API_OPEN_STATES, true))
                                         <button type="button" wire:click="checkSupplier({{ $order->id }})" wire:loading.attr="disabled" wire:target="checkSupplier({{ $order->id }})"

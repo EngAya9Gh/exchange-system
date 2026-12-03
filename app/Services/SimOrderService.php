@@ -233,7 +233,22 @@ class SimOrderService
             return;
         }
 
-        // No balance / no access at every supplier: refund (the team gets 🚨 in the group)
+        // No balance (owner, 2026-12-03): the paid order is not cancelled; it waits until a supplier is topped up and
+        // sims:check-api (or «إعادة الإرسال») sends it again. The group gets 🚨 «معلّق».
+        $balanceRefusals = array_filter($refusals, fn (string $reason) => SimOrder::isSupplierBalanceProblem($reason));
+        if ($balanceRefusals !== []) {
+            $waitingAt = array_key_last($balanceRefusals);
+            $order->update([
+                'api_status' => SimOrder::API_WAITING_BALANCE,
+                'api_supplier' => $waitingAt,
+                'api_message' => $balanceRefusals[$waitingAt],
+                'api_note' => count($refusals) > 1 ? $note : null,
+                'api_checked_at' => now(),
+            ]);
+            return;
+        }
+
+        // No access at every supplier (credentials): refund (the team gets 🚨 in the group)
         $lastSupplier = array_key_last($refusals);
         $order->update([
             'api_status' => SimOrder::API_FAILED,
@@ -243,6 +258,77 @@ class SimOrderService
             'api_checked_at' => now(),
         ]);
         $this->reject($order, null, __('messages.sim_api_refused_reason', ['reason' => SimOrder::publicSupplierReason($refusals[$lastSupplier])], 'ar'), false);
+    }
+
+    /**
+     * Sends a waiting order («معلّق», no supplier balance) again. With $checkBalance (sims:check-api) it is only sent
+     * when a supplier that carries it now has at least its listed cost, so a still-empty account is not asked again
+     * and again; the «إعادة الإرسال» button sends right away. Guarded: two runs can never send it twice.
+     * The group is told when it leaves the waiting state; a refusal for balance again just keeps it waiting.
+     *
+     * @return string|null the order's api_status afterwards
+     */
+    public function retryWaitingOrder(SimOrder $order, bool $checkBalance = true): ?string
+    {
+        if ($order->api_status !== SimOrder::API_WAITING_BALANCE || $order->status === SimOrder::STATUS_REJECTED) {
+            return $order->api_status;
+        }
+
+        $forced = $order->api_supplier_forced && $order->api_supplier ? $order->api_supplier : null;
+
+        // Nobody to send it to (all paused / not connected), or — for the cron — nobody with enough balance yet
+        if (!$this->aSupplierCanPay($order, $forced, $checkBalance)) {
+            $order->update(['api_checked_at' => now()]);
+            return SimOrder::API_WAITING_BALANCE;
+        }
+
+        // Claim it (another run or a double click finds it already taken)
+        if (!$this->moveApiStatus($order, [SimOrder::API_WAITING_BALANCE], ['api_status' => SimOrder::API_UNKNOWN])) {
+            return $order->fresh()->api_status;
+        }
+
+        $order->refresh();
+        $this->sendToSupplier($order, $forced);
+        $order->refresh();
+
+        if ($order->api_status !== SimOrder::API_WAITING_BALANCE) {
+            try {
+                app(SimOrderGroupNotifier::class)->sendWaitingResent($order);
+            } catch (\Throwable $e) {
+                Log::error('SIM waiting-order group message failed: ' . $e->getMessage(), ['order' => $order->order_number]);
+            }
+        }
+
+        return $order->api_status;
+    }
+
+    /**
+     * A supplier that carries the order's package (the forced one only, if any) and can be sent to now; with
+     * $needBalance it must also have at least the package's listed cost (or the order price) in its account.
+     */
+    protected function aSupplierCanPay(SimOrder $order, ?string $forced, bool $needBalance = true): bool
+    {
+        $package = $order->package;
+        if (!$package) {
+            return false;
+        }
+
+        $suppliers = $forced !== null ? [$forced => KontorApiService::for($forced)] : KontorApiService::inPriorityOrder($package->preferred_supplier);
+        foreach ($suppliers as $supplier => $api) {
+            $usable = $forced !== null ? $api->isConfigured() : $api->autoSendActive();
+            if (!$usable || $package->productKey($supplier) === null) {
+                continue;
+            }
+            if (!$needBalance) {
+                return true;
+            }
+            $balance = $api->cachedBalance(60);
+            if ($balance['ok'] && $balance['balance'] >= ($package->listedCost($supplier) ?? (float) $order->price)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** {"kontor86": "Bu İşlem İçin Bakiyeniz Yeterli Değildir…"} (team only, read with SimOrder::apiRefusals()) */

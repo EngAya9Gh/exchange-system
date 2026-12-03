@@ -140,27 +140,7 @@ class SimOrderGroupNotifier
             $lines[] = '📝 ' . $t('sim_notes_short') . ': ' . $order->notes;
         }
 
-        // Automatic orders: tell the team NOT to load them by hand (and through which supplier). Manual orders: unchanged.
-        $via = $order->api_supplier ? ' · ' . $order->api_supplier : '';
-        $apiLine = match ($order->api_status) {
-            SimOrder::API_PROCESSING, SimOrder::API_SUCCESS => '🤖 ' . $t('sim_group_api_sent') . $via,
-            SimOrder::API_UNKNOWN => '⏳ ' . $t('sim_group_api_unknown') . $via,
-            // The supplier refused our product key: the paid order waits for a manual load
-            null => match (true) {
-                // A manager chose a manual load for this order at purchase time
-                (bool) $order->api_supplier_forced => '✋ ' . $t('sim_group_manual_chosen'),
-                SimOrder::isSupplierProductProblem($order->api_message) => '⚙️ ' . __('messages.sim_group_api_fallback_manual', ['details' => (string) $order->api_message], 'ar'),
-                // Would have loaded automatically, but every supplier holding its key is paused by an admin
-                $this->pausedSuppliersFor($order) !== [] => '⏸️ ' . __('messages.sim_group_api_paused', ['suppliers' => implode('، ', $this->pausedSuppliersFor($order))], 'ar'),
-                default => null,
-            },
-            SimOrder::API_FAILED => match (true) {
-                SimOrder::isSupplierBalanceProblem($order->api_message) => '🚨 ' . __('messages.sim_group_api_no_balance', ['details' => (string) $order->api_message], 'ar'),
-                SimOrder::isSupplierProductProblem($order->api_message) => '⚙️ ' . __('messages.sim_group_api_bad_product', ['details' => (string) $order->api_message], 'ar'),
-                default => '❌ ' . __('messages.sim_group_api_failed', ['reason' => (string) $order->api_message], 'ar'),
-            },
-            default => null,
-        };
+        $apiLine = $this->apiLine($order);
         if ($apiLine) {
             $lines[] = '';
             $lines[] = $apiLine;
@@ -188,6 +168,55 @@ class SimOrderGroupNotifier
         }
 
         return implode("\n", $lines);
+    }
+
+    /** The line saying how the order is being loaded (automatic / checking / waiting / manual …); null for a plain manual order */
+    protected function apiLine(SimOrder $order): ?string
+    {
+        $t = fn (string $key) => __("messages.{$key}", [], 'ar');
+        // Automatic orders: tell the team NOT to load them by hand (and through which supplier). Manual orders: unchanged.
+        $via = $order->api_supplier ? ' · ' . $order->api_supplier : '';
+        return match ($order->api_status) {
+            SimOrder::API_PROCESSING, SimOrder::API_SUCCESS => '🤖 ' . $t('sim_group_api_sent') . $via,
+            SimOrder::API_UNKNOWN => '⏳ ' . $t('sim_group_api_unknown') . $via,
+            // The supplier refused our product key: the paid order waits for a manual load
+            null => match (true) {
+                // A manager chose a manual load for this order at purchase time
+                (bool) $order->api_supplier_forced => '✋ ' . $t('sim_group_manual_chosen'),
+                SimOrder::isSupplierProductProblem($order->api_message) => '⚙️ ' . __('messages.sim_group_api_fallback_manual', ['details' => (string) $order->api_message], 'ar'),
+                // Would have loaded automatically, but every supplier holding its key is paused by an admin
+                $this->pausedSuppliersFor($order) !== [] => '⏸️ ' . __('messages.sim_group_api_paused', ['suppliers' => implode('، ', $this->pausedSuppliersFor($order))], 'ar'),
+                default => null,
+            },
+            // No supplier balance: paid and waiting, sent again once the account is topped up (2026-12-03)
+            SimOrder::API_WAITING_BALANCE => '⏳ ' . __('messages.sim_group_api_waiting_balance', ['supplier' => (string) $order->api_supplier, 'details' => (string) $order->api_message], 'ar'),
+            SimOrder::API_FAILED => match (true) {
+                SimOrder::isSupplierBalanceProblem($order->api_message) => '🚨 ' . __('messages.sim_group_api_no_balance', ['details' => (string) $order->api_message], 'ar'),
+                SimOrder::isSupplierProductProblem($order->api_message) => '⚙️ ' . __('messages.sim_group_api_bad_product', ['details' => (string) $order->api_message], 'ar'),
+                default => '❌ ' . __('messages.sim_group_api_failed', ['reason' => (string) $order->api_message], 'ar'),
+            },
+            default => null,
+        };
+    }
+
+    /** A waiting order («معلّق») left the waiting state: sent after the supplier was topped up (or how it ended). */
+    public function sendWaitingResent(SimOrder $order): bool
+    {
+        $order->loadMissing(['user', 'package']);
+        $lines = [
+            '▶️ *' . __('messages.sim_group_waiting_resent', [], 'ar') . '*',
+            '',
+            '👤 *' . ($order->user->name ?? '-') . '*',
+            '```' . $order->phone_number . '```',
+            '📦 ' . $this->shortPackageName($order),
+            '🧾 ' . $order->order_number,
+        ];
+        if ($apiLine = $this->apiLine($order)) {
+            $lines[] = '';
+            $lines[] = $apiLine;
+        }
+
+        return $this->post(implode("\n", $lines), $order);
     }
 
     /**
