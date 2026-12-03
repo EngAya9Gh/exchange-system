@@ -138,9 +138,14 @@
                                         @endif
                                     </td>
                                     <td class="px-4 py-3 whitespace-nowrap">
-                                        <button type="button" wire:click="toggleActive({{ $package->id }})"
-                                            class="text-xs font-bold px-2.5 py-1 rounded-full transition {{ $package->is_active ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-slate-200 text-slate-600 hover:bg-slate-300' }}">
-                                            {{ $package->is_active ? __('messages.sim_active') : __('messages.sim_inactive') }}
+                                        {{-- On / off switch: a stopped package is hidden from «شراء باقة» --}}
+                                        <button type="button" wire:click="toggleActive({{ $package->id }})" role="switch" aria-checked="{{ $package->is_active ? 'true' : 'false' }}"
+                                            title="{{ $package->is_active ? __('messages.sim_pause_package') : __('messages.sim_resume_package') }}"
+                                            class="inline-flex items-center gap-2 rounded-full px-1 py-0.5 text-xs font-bold transition hover:bg-slate-100">
+                                            <span class="relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors {{ $package->is_active ? 'bg-emerald-500' : 'bg-slate-300' }}">
+                                                <span class="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all {{ $package->is_active ? 'start-[18px]' : 'start-0.5' }}"></span>
+                                            </span>
+                                            <span class="whitespace-nowrap {{ $package->is_active ? 'text-emerald-700' : 'text-slate-500' }}">{{ $package->is_active ? __('messages.sim_active') : __('messages.sim_inactive') }}</span>
                                         </button>
                                     </td>
                                     <td class="px-4 py-3 whitespace-nowrap" x-data>
@@ -369,14 +374,18 @@
                                 @error('badge') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-                                <label class="flex items-center gap-3 cursor-pointer select-none rounded-xl border border-slate-200 px-3 py-2.5">
-                                    <input type="checkbox" wire:model="isActive" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500 w-5 h-5">
-                                    <span class="text-sm font-bold text-slate-700">{{ __('messages.sim_active_for_sale') }}</span>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                                <label class="flex items-start gap-3 cursor-pointer select-none rounded-xl border border-slate-200 px-3 py-2.5">
+                                    <input type="checkbox" wire:model="isActive" class="mt-0.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500 w-5 h-5">
+                                    <span>
+                                        <span class="block text-sm font-bold text-slate-700">{{ __('messages.sim_active_for_sale') }}</span>
+                                        <span class="block text-[11px] text-slate-400 mt-0.5 leading-relaxed">{{ __('messages.sim_active_for_sale_hint') }}</span>
+                                    </span>
                                 </label>
                                 <div>
                                     <label class="block text-xs font-bold text-gray-700 mb-1.5">{{ __('messages.sim_sort_order') }}</label>
                                     <input type="number" min="0" step="1" dir="ltr" wire:model="sortOrder" class="{{ $inputClass }}">
+                                    <p class="text-[11px] text-slate-400 mt-1">{{ __('messages.sim_sort_order_hint') }}</p>
                                     @error('sortOrder') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
                                 </div>
                             </div>

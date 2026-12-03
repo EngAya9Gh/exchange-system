@@ -88,9 +88,13 @@ class SimPackage extends Model
         return $query->where('is_active', true);
     }
 
+    /**
+     * Smallest package first, everywhere (owner, 2026-12-03): GB, then duration, then price.
+     * «ترتيب العرض» (sort_order) only decides between packages of the same size and duration.
+     */
     public function scopeOrdered(Builder $query): Builder
     {
-        return $query->orderBy('sort_order')->orderBy('price');
+        return $query->orderBy('data_gb')->orderBy('validity_days')->orderBy('price')->orderBy('sort_order')->orderBy('id');
     }
 
     /** Arabic name for Arabic UI, Turkish name otherwise (tr / en). */

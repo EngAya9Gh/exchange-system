@@ -97,12 +97,12 @@ class SimAutoSendTest extends TestCase
             'FİZİKSEL Turkiye_5gb_30gun' => '26240',
             'FİZİKSEL Turkiye_10gb_30gun' => '26241',
             'FİZİKSEL Turkiye_20gb_30gun' => '26250',
+            'TURKTELEKOM_LINE_25gb_30gun' => '26255',  // added 2026-12-03 (kontor86 backup)
+            'TURKTELEKOM_LINE_30gb_30gun' => '26257',
             'FİZİKSEL Turkiye_50gb_30gun' => '26260',
             'FİZİKSEL Turkiye_50gb_180gun' => '26270',
             'FİZİKSEL Turkiye_100gb_30gun' => '26265', // added 2026-11-17 at 1400 ₺
-            'TURKTELEKOM_LINE_25gb_30gun' => '26255',  // added 2026-12-03 (kontor86 backup)
-            'TURKTELEKOM_LINE_30gb_30gun' => '26257',
-        ], $codes);
+        ], $codes); // smallest first (2026-12-03)
         $this->assertEquals(1400, SimPackage::where('supplier_code', 'FİZİKSEL Turkiye_100gb_30gun')->value('price'));
 
         // Verified live: operator=callback, tip=telecard → all 5 Turkey packages send automatically
@@ -740,8 +740,8 @@ class SimAutoSendTest extends TestCase
             'E-SİM Turkiye_5gb_30gun' => [350, '35240'],
             'E-SİM Turkiye_10gb_30gun' => [400, '35250'],
             'E-SİM Turkiye_20gb_30gun' => [550, '35270'],
+            'E-SİM Turkiye_50gb_180gun' => [1200, '35310'], // now 49 GB: before the 50 GB
             'E-SİM Turkiye_50gb_30gun' => [900, '35290'],
-            'E-SİM Turkiye_50gb_180gun' => [1200, '35310'],
         ], $esims->mapWithKeys(fn ($p) => [$p->supplier_code => [(int) $p->price, $p->api_code]])->all());
         foreach ($esims as $package) {
             $this->assertTrue($package->is_active);

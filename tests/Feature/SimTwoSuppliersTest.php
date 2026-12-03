@@ -811,8 +811,8 @@ class SimTwoSuppliersTest extends TestCase
         $this->assertSame('115', $this->fiveGb->fresh()->telekomtl_code);
         $this->assertSame([
             'FİZİKSEL Turkiye_5gb_30gun' => '115', 'FİZİKSEL Turkiye_10gb_30gun' => '175', 'FİZİKSEL Turkiye_20gb_30gun' => '330',
-            'FİZİKSEL Turkiye_50gb_30gun' => '590', 'FİZİKSEL Turkiye_50gb_180gun' => '2000', 'FİZİKSEL Turkiye_100gb_30gun' => '1600',
             'TURKTELEKOM_LINE_25gb_30gun' => '440', 'TURKTELEKOM_LINE_30gb_30gun' => '480',
+            'FİZİKSEL Turkiye_50gb_30gun' => '590', 'FİZİKSEL Turkiye_50gb_180gun' => '2000', 'FİZİKSEL Turkiye_100gb_30gun' => '1600',
         ], SimPackage::where('sim_type', 'physical')->where('region', 'local')->where('is_fast', false)->whereNotNull('supplier_code')->ordered()->pluck('telekomtl_code', 'supplier_code')->all());
         // Tele CARD eSIM packages load from OnlineKart eSIM at telekomtl (2026-11-25)
         $this->assertSame('777', SimPackage::where('supplier_code', 'E-SİM Turkiye_5gb_30gun')->value('telekomtl_code'));
@@ -847,8 +847,8 @@ class SimTwoSuppliersTest extends TestCase
             'E-SİM Turkiye_5gb_30gun' => ['OnlineKart', '777'],
             'E-SİM Turkiye_10gb_30gun' => ['OnlineKart', '1111'],
             'E-SİM Turkiye_20gb_30gun' => ['OnlineKart', '2222'],
+            'E-SİM Turkiye_50gb_180gun' => ['OnlineKart', '180180'], // now 49 GB · 180 days (before the 50 GB)
             'E-SİM Turkiye_50gb_30gun' => ['OnlineKart', '5555'],
-            'E-SİM Turkiye_50gb_180gun' => ['OnlineKart', '180180'], // now 49 GB · 180 days
         ], $esims->mapWithKeys(fn ($p) => [$p->supplier_code => [$p->telekomtl_tip, $p->telekomtl_code]])->all());
 
         $tenGb = $esims->firstWhere('supplier_code', 'E-SİM Turkiye_10gb_30gun');
@@ -1190,6 +1190,43 @@ class SimTwoSuppliersTest extends TestCase
         $this->assertSame(['Callback', 'eSIM', '480'], $thirty->productKey('telekomtl'));
         $this->assertEquals(600, $thirty->price);
         $this->assertEquals(500, $thirty->wholesale_price);
+    }
+
+    public function test_packages_go_from_smallest_to_largest_and_a_stopped_one_is_hidden(): void
+    {
+        // Smallest first everywhere, whatever «ترتيب العرض» says (it only breaks ties)
+        $this->fiveGb->update(['sort_order' => 999]);
+        $turkcellSizes = SimPackage::where('network_name', 'Turkcell')->ordered()->get()->map(fn ($p) => $p->data_gb . '/' . $p->validity_days)->all();
+        $this->assertSame(['2/30', '5/30', '10/30', '20/30', '20/90', '50/30'], $turkcellSizes);
+        $lines = SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('is_fast', false)->ordered()->pluck('data_gb')->all();
+        $this->assertSame([5, 10, 20, 25, 30, 50, 50, 100], $lines);
+
+        $buy = Livewire::actingAs($this->customer)->test(BuyPackage::class)->html();
+        $this->assertLessThan(strpos($buy, 'باقة ترك تلكوم 10 جيجا'), strpos($buy, 'باقة ترك تلكوم 5 جيجا'));
+        $this->assertLessThan(strpos($buy, 'باقة ترك تلكوم 25 جيجا'), strpos($buy, 'باقة ترك تلكوم 20 جيجا'));
+        $key = $this->customer->issueApiToken();
+        $this->customer->update(['api_enabled' => true]);
+        $api = collect($this->json('GET', '/api/v1/packages', [], ['Authorization' => 'Bearer ' . $key])->assertOk()->json('packages'));
+        $this->assertSame(SimPackage::active()->ordered()->pluck('id')->all(), $api->pluck('id')->all());
+        $this->assertSame(2, $api->firstWhere('network', 'Turkcell')['data_gb']); // the API lists them smallest first too
+
+        // The on/off switch in «إدارة الباقات»: stopped → not offered, not orderable; back on → offered again
+        Livewire::actingAs($this->admin)->test(PackagesManager::class)
+            ->assertSee(__('messages.sim_pause_package'))
+            ->call('toggleActive', $this->fiveGb->id)
+            ->assertSee(__('messages.sim_package_paused', ['name' => $this->fiveGb->name_ar]))
+            ->assertSee(__('messages.sim_resume_package'));
+        Livewire::actingAs($this->customer)->test(BuyPackage::class)->assertDontSee($this->fiveGb->name_ar);
+        try {
+            app(SimOrderService::class)->placeOrder($this->customer, $this->fiveGb->id, '5051234567');
+            $this->fail('A stopped package must not be orderable');
+        } catch (\App\Exceptions\SimOrderException $e) {
+            $this->assertSame('package_unavailable', $e->errorCode);
+        }
+        Livewire::actingAs($this->admin)->test(PackagesManager::class)
+            ->call('toggleActive', $this->fiveGb->id)
+            ->assertSee(__('messages.sim_package_resumed', ['name' => $this->fiveGb->name_ar]));
+        Livewire::actingAs($this->customer)->test(BuyPackage::class)->assertSee($this->fiveGb->name_ar);
     }
 
     public function test_customers_cannot_choose_a_supplier(): void

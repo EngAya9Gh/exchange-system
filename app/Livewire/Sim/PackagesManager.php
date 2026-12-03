@@ -434,11 +434,14 @@ class PackagesManager extends Component
         session()->flash('sim_package_success', __($package->is_offer ? 'messages.sim_offer_added' : 'messages.sim_offer_removed', ['name' => $package->name_ar]));
     }
 
+    /** On sale / stopped: a stopped package is not shown on «شراء باقة» (nor in the partner API) and cannot be ordered. */
     public function toggleActive(int $packageId): void
     {
         $this->authorizeManage();
         $package = SimPackage::findOrFail($packageId);
         $package->update(['is_active' => !$package->is_active]);
+
+        session()->flash('sim_package_success', __($package->is_active ? 'messages.sim_package_resumed' : 'messages.sim_package_paused', ['name' => $package->name_ar]));
     }
 
     public function delete(int $packageId): void
