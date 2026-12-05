@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Livewire\Admin\AgenciesManager;
 use App\Livewire\Admin\DepositRequests;
+use App\Livewire\Admin\UserManagement;
 use App\Livewire\Agency\MyUsers;
 use App\Livewire\Agency\PriceList;
+use App\Models\AgencyPackagePrice;
 use App\Models\AgencyPriceLevel;
 use App\Models\SimOrder;
 use App\Support\AgencyPricing;
@@ -732,5 +734,45 @@ class AgencyPanelTest extends TestCase
 
         $this->assertEquals(140, $order->fresh()->ourCharged());
         $this->assertEquals(20, $order->fresh()->profit()); // 140 − 120, not 200 − 120
+    }
+
+    public function test_an_agency_owners_account_is_not_deleted_while_he_owns_it(): void
+    {
+        $member = $this->member(['balance' => 500]);
+
+        Livewire::actingAs($this->admin)->test(UserManagement::class)
+            ->call('deleteUser', $this->owner->id)
+            ->assertSee(__('messages.agency_owner_cannot_delete', ['name' => $this->owner->name, 'agency' => $this->agency->name]));
+        $this->assertFalse($this->owner->fresh()->trashed());
+
+        // His users stay as they are; one of them can be deleted like any account
+        Livewire::actingAs($this->admin)->test(UserManagement::class)->call('deleteUser', $member->id);
+        $this->assertTrue($member->fresh()->trashed());
+
+        // Once the agency has another owner (or none), the old owner's account can be deleted
+        $this->agency->update(['owner_user_id' => null]);
+        Livewire::actingAs($this->admin)->test(UserManagement::class)->call('deleteUser', $this->owner->id);
+        $this->assertTrue($this->owner->fresh()->trashed());
+    }
+
+    public function test_users_of_an_agency_whose_owner_account_was_deleted_still_order(): void
+    {
+        [$five] = $this->pricedPackages();
+        $member = $this->member(['balance' => 1000]);
+        AgencyPackagePrice::create(['agency_price_level_id' => AgencyPricing::defaultLevel($this->agency)->id, 'sim_package_id' => $five->id, 'price' => 200]);
+        AgencyPricing::forget();
+
+        // Deleted before this protection existed: his users pay our price, nobody is credited
+        $this->owner->delete();
+        $member = $member->fresh();
+        $this->assertNull(AgencyPricing::agentIdFor($member));
+        $this->assertEquals(270, $five->fresh()->priceFor($member));
+
+        $order = app(SimOrderService::class)->placeOrder($member, $five->id, '5051234567');
+        $this->assertEquals(270, $order->charged_amount);
+        $this->assertNull($order->agency_owner_id);
+        $this->assertNull($order->agency_profit);
+        $this->assertEquals(730, $member->fresh()->balance);
+        $this->assertEquals(1000, User::withTrashed()->find($this->owner->id)->balance);
     }
 }

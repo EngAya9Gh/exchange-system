@@ -626,6 +626,7 @@ return [
     'agency_owner_is_staff' => 'This is a staff account; it cannot own an agency.',
     'agency_owner_has_agency' => 'This account owns another agency.',
     'agency_owner_in_other_agency' => 'This account is a user of another agency (two levels only).',
+    'agency_owner_cannot_delete' => '":name" owns the agency ":agency", so the account cannot be deleted while it does: the agency\'s users buy through it and its balance is the agency\'s money. The agency can be disabled in «Agencies» instead, or given another owner there first and the account deleted afterwards.',
     'agency_owner_is' => 'Owner: :name (:username)',
     'agency_no_owner' => 'No owner set yet',
     'agency_active_hint' => 'When disabled, the owner and his users cannot log in or order, and are shown the agency\'s number to contact. Nothing is deleted.',

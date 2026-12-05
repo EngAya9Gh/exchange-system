@@ -625,6 +625,7 @@ return [
     'agency_owner_is_staff' => 'Bu bir yönetim hesabı, bayilik sahibi olamaz.',
     'agency_owner_has_agency' => 'Bu hesap başka bir bayiliğin sahibi.',
     'agency_owner_in_other_agency' => 'Bu hesap başka bir bayiliğin kullanıcısı (yalnızca iki seviye).',
+    'agency_owner_cannot_delete' => '«:name», «:agency» bayiliğinin sahibi; sahibi olduğu sürece hesabı silinemez: bayiliğin kullanıcıları onun üzerinden alım yapar ve bakiyesi bayiliğin bakiyesidir. Silmek yerine bayilik «Bayilikler» bölümünden devre dışı bırakılabilir ya da önce orada sahibi değiştirilip ardından hesap silinebilir.',
     'agency_owner_is' => 'Sahibi: :name (:username)',
     'agency_no_owner' => 'Bayilik sahibi henüz belirlenmedi',
     'agency_active_hint' => 'Pasif yapılınca bayi ve kullanıcıları giriş yapamaz ve sipariş veremez; iletişim için bayilik numarası gösterilir. Hiçbir şey silinmez.',

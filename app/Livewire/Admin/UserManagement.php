@@ -268,6 +268,13 @@ class UserManagement extends Component
             return;
         }
 
+        // His agency's users order through him (he is paid the difference) and his balance is the agency's money:
+        // the agency is disabled, or given another owner, in «الوكالات» first
+        if ($agency = $user->ownedAgency) {
+            session()->flash('error', __('messages.agency_owner_cannot_delete', ['name' => $user->name, 'agency' => $agency->name]));
+            return;
+        }
+
         $user->delete(); // This performs a soft delete because of the SoftDeletes trait
         session()->flash('success', 'تم حذف المستخدم بنجاح.');
     }

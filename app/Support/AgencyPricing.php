@@ -21,14 +21,17 @@ class AgencyPricing
     /** agency id => ['default' => level id|null, 'levels' => [level id => [package id => price]]] */
     protected static array $cache = [];
 
-    /** The agent paid for this account's orders (its agency's owner), or null: not an agency user */
+    /**
+     * The agent paid for this account's orders (its agency's owner), or null: not an agency user, or its owner's
+     * account was deleted (his users then pay our prices; deleting an owner is refused in «إدارة المستخدمين»)
+     */
     public static function agentIdFor(?User $buyer): ?int
     {
-        if (!$buyer || !$buyer->isAgencyMember()) {
+        if (!$buyer || !$buyer->isAgencyMember() || !$buyer->agency->owner_user_id) {
             return null;
         }
 
-        return $buyer->agency->owner_user_id ? (int) $buyer->agency->owner_user_id : null;
+        return $buyer->agency->owner?->id;
     }
 
     /** The agent's price for this user of his, or null when he set none (our price applies) */
