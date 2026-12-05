@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\AgencyPricing;
+use App\Support\AgentWholesale;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -113,9 +114,10 @@ class SimPackage extends Model
      * What this buyer pays:
      *  - an agency's user: the price his agent set for him (his category, else the agency's general price) —
      *    otherwise our price below;
+     *  - an agency's owner with a special wholesale price on this package («سعر الجملة للوكيل»): that price;
      *  - a wholesale account («حساب جملة»): the package's wholesale price when it has one (never more than the normal
      *    price); everyone else, and packages without one: the normal price.
-     * With $fresh the agent's prices are read again (charging an order).
+     * With $fresh the agents' prices are read again (charging an order).
      */
     public function priceFor(?User $buyer, bool $fresh = false): float
     {
@@ -123,11 +125,23 @@ class SimPackage extends Model
             return $agencyPrice;
         }
 
-        return $this->ourPriceFor($buyer);
+        return $this->ourPriceFor($buyer, $fresh);
     }
 
-    /** Our price for this account (wholesale or normal), whatever an agent set: what an agent pays us */
-    public function ourPriceFor(?User $buyer): float
+    /** Our price for this account (special, wholesale or normal), whatever an agent set: what an agent pays us */
+    public function ourPriceFor(?User $buyer, bool $fresh = false): float
+    {
+        $price = (float) $this->price;
+        // The agent's own wholesale price, set for his agency only (never more than the normal price)
+        if ($buyer && ($special = AgentWholesale::priceFor($this, $buyer, $fresh)) !== null) {
+            return min($price, $special);
+        }
+
+        return $this->generalPriceFor($buyer);
+    }
+
+    /** Our price for this account without any agent's special price: the general wholesale price, or the normal one */
+    public function generalPriceFor(?User $buyer): float
     {
         $price = (float) $this->price;
         if (!$buyer?->is_wholesale || $this->wholesale_price === null || (float) $this->wholesale_price <= 0) {

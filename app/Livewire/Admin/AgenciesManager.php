@@ -40,6 +40,9 @@ class AgenciesManager extends Component
     /** The agency whose prices are open («الأسعار»), null = closed */
     #[\Livewire\Attributes\Locked]
     public ?int $pricesAgencyId = null;
+    /** The agency whose owner's special wholesale price is open («سعر الجملة للوكيل»), null = closed */
+    #[\Livewire\Attributes\Locked]
+    public ?int $wholesaleAgencyId = null;
 
     public function mount(): void
     {
@@ -226,6 +229,18 @@ class AgenciesManager extends Component
         $this->pricesAgencyId = null;
     }
 
+    /** What this agent pays us: the general wholesale price, or his own on some packages */
+    public function openWholesale(int $id): void
+    {
+        $this->authorizeManage();
+        $this->wholesaleAgencyId = Agency::findOrFail($id)->id;
+    }
+
+    public function closeWholesale(): void
+    {
+        $this->wholesaleAgencyId = null;
+    }
+
     public function cancel(): void
     {
         $this->showForm = false;
@@ -257,9 +272,10 @@ class AgenciesManager extends Component
         }
 
         return view('livewire.admin.agencies-manager', [
-            'agencies' => Agency::with('owner')->withCount('users')->withSum('users', 'balance')->orderBy('name')->get(),
+            'agencies' => Agency::with('owner')->withCount(['users', 'wholesalePrices'])->withSum('users', 'balance')->orderBy('name')->get(),
             'ownerResults' => $ownerResults,
             'pricesAgency' => $this->pricesAgencyId ? Agency::find($this->pricesAgencyId) : null,
+            'wholesaleAgency' => $this->wholesaleAgencyId ? Agency::find($this->wholesaleAgencyId) : null,
             'selectedOwner' => $this->showForm && $this->ownerMode === 'existing' && $this->ownerUsername !== ''
                 ? User::where('username', $this->ownerUsername)->first()
                 : null,

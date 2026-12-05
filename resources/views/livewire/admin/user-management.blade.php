@@ -91,6 +91,7 @@
                     <th class="px-6 py-3">{{ __('messages.phone') }}</th>
                     <th class="px-6 py-3">الرصيد المتاح</th>
                     <th class="px-6 py-3">{{ __('messages.role') }}</th>
+                    <th class="px-6 py-3">{{ __('messages.agency_label') }}</th>
                     <th class="px-6 py-3">{{ __('messages.status') }}</th>
                     <th class="px-6 py-3 text-center">{{ __('messages.actions_label') }}</th>
                 </tr>
@@ -102,9 +103,6 @@
                             {{ $user->name }}
                             @if($user->api_enabled && $user->hasApiToken())
                                 <span class="inline-flex items-center rounded-full bg-slate-800 text-white px-2 py-0.5 text-[10px] font-black align-middle" title="{{ __('messages.api_section_title') }}">🔌 API</span>
-                            @endif
-                            @if($user->agency_id && ($userAgency = $agencies->firstWhere('id', $user->agency_id)))
-                                <span class="inline-flex items-center gap-1 rounded-full bg-fuchsia-50 text-fuchsia-700 px-2 py-0.5 text-[10px] font-black align-middle" title="{{ __('messages.agency_label') }}">{{ $userAgency->owner_user_id === $user->id ? '👑' : '🏷️' }} {{ $userAgency->name }}</span>
                             @endif
                             <div class="mt-1">
                                 <button type="button" wire:click="toggleWholesale({{ $user->id }})" aria-pressed="{{ $user->is_wholesale ? 'true' : 'false' }}"
@@ -157,6 +155,18 @@
                                 <span class="bg-indigo-100 text-indigo-800 text-xs font-medium px-2.5 py-0.5 rounded-full">{{ $user->roles->first()?->name ?? 'بدون دور' }}</span>
                             @endif
                         </td>
+                        {{-- «الوكالة»: owns one (👑), is one of its users (🏷️), or ours (—) --}}
+                        <td class="px-6 py-4">
+                            @if($ownedByUser = $ownerAgencies->get($user->id))
+                                <span class="inline-flex items-center gap-1 rounded-full bg-fuchsia-600 text-white px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap">👑 {{ __('messages.users_agency_owner') }}</span>
+                                <div class="text-[11px] font-bold text-fuchsia-700 mt-1">{{ $ownedByUser->name }}</div>
+                            @elseif($user->agency_id && ($userAgency = $agencies->firstWhere('id', $user->agency_id)))
+                                <span class="inline-flex items-center gap-1 rounded-full bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-100 px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap">🏷️ {{ __('messages.users_agency_member') }}</span>
+                                <div class="text-[11px] font-bold text-fuchsia-700 mt-1">{{ $userAgency->name }}</div>
+                            @else
+                                <span class="text-slate-300 font-bold">—</span>
+                            @endif
+                        </td>
                         <td class="px-6 py-4">
                             @if($user->is_active)
                                 <span class="bg-success-100 text-success-800 text-xs font-medium px-2.5 py-0.5 rounded-full">{{ __('messages.status_active') }}</span>
@@ -184,7 +194,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-8 text-center text-gray-400">
+                        <td colspan="8" class="px-6 py-8 text-center text-gray-400">
                             {{ __('messages.no_users_found') }}
                         </td>
                     </tr>
@@ -270,16 +280,37 @@
                             </span>
                         </label>
 
-                        {{-- «وكالة»: the account sees that wholesaler's name, logo and WhatsApp instead of ours --}}
+                        {{-- «وكالة»: an agency's owner (his agency is managed in «الوكالات», or taken off him here),
+                             or one of an agency's users (its name, logo and prices instead of ours), or ours --}}
                         <div wire:key="field-agency" class="mt-2 bg-fuchsia-50/60 p-3 rounded-lg border border-fuchsia-100">
-                            <x-input-label for="agency_id" value="🏷️ {{ __('messages.agency_label') }}" />
-                            <select id="agency_id" wire:model="agency_id" class="mt-1 block w-full rounded-md border-gray-300 focus:border-primary-500 focus:ring-primary-500 shadow-sm text-sm font-bold">
-                                <option value="">{{ __('messages.agency_none') }}</option>
-                                @foreach($agencies as $agencyOption)
-                                    <option value="{{ $agencyOption->id }}">{{ $agencyOption->name }}{{ $agencyOption->is_active ? '' : ' (' . __('messages.agency_stopped') . ')' }}</option>
-                                @endforeach
-                            </select>
-                            <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">{{ __('messages.agency_user_hint') }}</p>
+                            @if(session()->has('user_agency_success'))
+                                <div class="mb-2 p-2 rounded-md bg-green-50 border border-green-100 text-[11px] font-bold text-green-700 leading-relaxed">✓ {{ session('user_agency_success') }}</div>
+                            @endif
+                            @if($editingOwnedAgency)
+                                <div class="text-sm font-black text-fuchsia-800">👑 {{ __('messages.user_agency_owner_card', ['agency' => $editingOwnedAgency->name]) }}</div>
+                                <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">{{ __('messages.user_agency_owner_card_hint', ['count' => $editingOwnedAgency->members_count]) }}</p>
+                                <div class="flex flex-wrap gap-2 mt-2.5">
+                                    <button type="button" wire:click="$dispatch('open-agencies')"
+                                        class="px-3 py-1.5 rounded-lg text-xs font-bold text-fuchsia-700 bg-white border border-fuchsia-200 hover:bg-fuchsia-50 transition">🏷️ {{ __('messages.user_agency_open_agencies') }}</button>
+                                    <button type="button" x-data
+                                        @click="Swal.fire({ icon: 'warning', title: @js(__('messages.user_agency_remove') . '؟'), text: @js(__('messages.user_agency_remove_confirm', ['name' => $editingUser->name, 'agency' => $editingOwnedAgency->name, 'count' => $editingOwnedAgency->members_count])), showCancelButton: true, confirmButtonText: @js(__('messages.user_agency_remove')), cancelButtonText: @js(__('messages.cancel')), confirmButtonColor: '#e11d48' }).then(r => { if (r.isConfirmed) $wire.removeAgencyFromUser() })"
+                                        class="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 border border-rose-100 hover:bg-rose-100 transition">✕ {{ __('messages.user_agency_remove') }}</button>
+                                </div>
+                            @else
+                                <x-input-label for="agency_id" value="🏷️ {{ __('messages.agency_label') }}" />
+                                <select id="agency_id" wire:model="agency_id" class="mt-1 block w-full rounded-md border-gray-300 focus:border-primary-500 focus:ring-primary-500 shadow-sm text-sm font-bold">
+                                    <option value="">{{ __('messages.agency_none') }}</option>
+                                    @foreach($agencies as $agencyOption)
+                                        <option value="{{ $agencyOption->id }}">{{ $agencyOption->name }}{{ $agencyOption->is_active ? '' : ' (' . __('messages.agency_stopped') . ')' }}</option>
+                                    @endforeach
+                                </select>
+                                <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">{{ __('messages.agency_user_hint') }}</p>
+                                <p class="text-[11px] text-fuchsia-700 mt-1 leading-relaxed">
+                                    👑 {{ __('messages.user_agency_make_owner_hint') }}
+                                    <button type="button" wire:click="$dispatch('open-agencies')" class="font-black underline hover:text-fuchsia-900">{{ __('messages.user_agency_open_agencies') }}</button>
+                                </p>
+                            @endif
+                            <x-input-error :messages="$errors->get('agency_id')" class="mt-2" />
                         </div>
 
                         {{-- Partner API: other systems order SIM packages with this account's balance --}}

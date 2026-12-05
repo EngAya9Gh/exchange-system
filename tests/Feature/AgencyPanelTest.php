@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\AgenciesManager;
+use App\Livewire\Admin\AgentWholesalePrices;
 use App\Livewire\Admin\DepositRequests;
 use App\Livewire\Admin\UserManagement;
 use App\Livewire\Agency\MyUsers;
@@ -774,5 +775,110 @@ class AgencyPanelTest extends TestCase
         $this->assertNull($order->agency_profit);
         $this->assertEquals(730, $member->fresh()->balance);
         $this->assertEquals(1000, User::withTrashed()->find($this->owner->id)->balance);
+    }
+
+    public function test_an_agent_gets_his_own_wholesale_price_and_the_general_one_stays_for_everyone(): void
+    {
+        [$five, $other] = $this->pricedPackages(); // normal 270, general wholesale 140
+        $this->outsider->forceFill(['is_wholesale' => true])->save();
+        $member = $this->member(['balance' => 1000]);
+        AgencyPackagePrice::create(['agency_price_level_id' => AgencyPricing::defaultLevel($this->agency)->id, 'sim_package_id' => $five->id, 'price' => 200]);
+        AgencyPricing::forget();
+
+        // «الوكالات»: the button, and what he pays now
+        Livewire::actingAs($this->admin)->test(AgenciesManager::class)
+            ->assertSee(__('messages.agency_wholesale_btn'))
+            ->assertSee(__('messages.agency_wholesale_summary_general'))
+            ->call('openWholesale', $this->agency->id)
+            ->assertSee(__('messages.agency_wholesale_title', ['name' => $this->agency->name]));
+
+        // Above our normal price: refused
+        $screen = Livewire::actingAs($this->admin)->test(AgentWholesalePrices::class, ['agencyId' => $this->agency->id])
+            ->assertSee(__('messages.agency_wholesale_owner_is_wholesale'))
+            ->set('prices.' . $five->id, '300')
+            ->call('savePrices')
+            ->assertHasErrors('prices.' . $five->id)
+            ->assertSee(__('messages.agency_wholesale_above_normal'));
+
+        // Quick fill: the general wholesale price minus 10
+        $screen->set('fillAmount', '10')->call('fillFromGeneral')->assertSet('prices.' . $five->id, '130')
+            ->call('savePrices')->assertHasNoErrors()->assertSee(__('messages.agency_wholesale_saved'));
+
+        // He pays his own price; another wholesale customer keeps the general one
+        $this->assertEquals(130, $five->fresh()->priceFor($this->owner->fresh()));
+        $this->assertTrue($five->fresh()->isWholesaleFor($this->owner->fresh()));
+        $this->assertEquals(140, $five->fresh()->priceFor($this->outsider->fresh()));
+        $this->assertEquals(200, $five->fresh()->priceFor($member->fresh())); // his user still pays the agency's price
+
+        // His cost on his user's order is his own price; his own order too
+        $order = app(SimOrderService::class)->placeOrder($member, $five->id, '5051234567');
+        $this->assertEquals(130, $order->agency_cost);
+        $this->assertEquals(70, $order->agency_profit);
+        $this->assertEquals(1070, $this->owner->fresh()->balance);
+        $own = app(SimOrderService::class)->placeOrder($this->owner->fresh(), $five->id, '5059876543');
+        $this->assertEquals(130, $own->charged_amount);
+        Livewire::actingAs($this->admin)->test(AgenciesManager::class)
+            ->assertSee(__('messages.agency_wholesale_special_count', ['count' => $this->agency->wholesalePrices()->count()]));
+
+        // The agent never opens it himself
+        Livewire::actingAs($this->owner)->test(AgentWholesalePrices::class, ['agencyId' => $this->agency->id])->assertForbidden();
+
+        // It belongs to the agency: once he no longer owns it, he is back on the general price
+        $this->agency->update(['owner_user_id' => null]);
+        $this->assertEquals(140, $five->fresh()->priceFor($this->owner->fresh()));
+
+        // Cleared: the general price again
+        $this->agency->update(['owner_user_id' => $this->owner->id]);
+        Livewire::actingAs($this->admin)->test(AgentWholesalePrices::class, ['agencyId' => $this->agency->id])
+            ->call('clearPrices')->call('savePrices')->assertHasNoErrors();
+        $this->assertEquals(140, $five->fresh()->priceFor($this->owner->fresh()));
+    }
+
+    public function test_users_list_shows_the_agency_and_the_agency_is_taken_off_an_owner_cleanly(): void
+    {
+        $member = $this->member();
+        $level = AgencyPriceLevel::create(['agency_id' => $this->agency->id, 'name' => 'VIP', 'is_default' => false]);
+        $member->forceFill(['agency_price_level_id' => $level->id])->save();
+
+        // «الوكالة» column: the owner and his user
+        Livewire::actingAs($this->admin)->test(UserManagement::class)
+            ->assertSee(__('messages.users_agency_owner'))
+            ->assertSee(__('messages.users_agency_member'))
+            ->assertSee($this->agency->name);
+
+        // His edit form: the agency is his (no agency list); saving the form keeps it
+        $form = Livewire::actingAs($this->admin)->test(UserManagement::class)
+            ->call('editUser', $this->owner->id)
+            ->assertSee(__('messages.user_agency_owner_card', ['agency' => $this->agency->name]))
+            ->assertSee(__('messages.user_agency_remove'))
+            ->set('agency_id', '')
+            ->call('saveUser')
+            ->assertHasNoErrors();
+        $this->assertEquals($this->agency->id, $this->owner->fresh()->agency_id);
+        $this->assertEquals($this->owner->id, $this->agency->fresh()->owner_user_id);
+
+        // «إلغاء الوكالة عن هذا الحساب»: he is ours again, the agency stays without an owner, his users stay in it
+        Livewire::actingAs($this->admin)->test(UserManagement::class)
+            ->call('editUser', $this->owner->id)
+            ->call('removeAgencyFromUser')
+            ->assertSee(__('messages.user_agency_removed', ['name' => $this->owner->name, 'agency' => $this->agency->name]))
+            ->assertDontSee(__('messages.user_agency_remove'));
+        $this->assertNull($this->agency->fresh()->owner_user_id);
+        $this->assertNull($this->owner->fresh()->agency_id);
+        $this->assertEquals(1000, $this->owner->fresh()->balance);
+        $this->assertEquals($this->agency->id, $member->fresh()->agency_id);
+        $this->assertNull(AgencyPricing::agentIdFor($member->fresh()));
+
+        // A user moved out of the agency leaves its price category
+        Livewire::actingAs($this->admin)->test(UserManagement::class)
+            ->call('editUser', $member->id)->set('agency_id', '')->call('saveUser')->assertHasNoErrors();
+        $this->assertNull($member->fresh()->agency_id);
+        $this->assertNull($member->fresh()->agency_price_level_id);
+
+        // Our staff are never agency accounts
+        Livewire::actingAs($this->admin)->test(UserManagement::class)
+            ->call('editUser', $member->id)->set('agency_id', (string) $this->agency->id)->set('role', 'Agent')->call('saveUser')
+            ->assertHasErrors('agency_id');
+        $this->assertNull($member->fresh()->agency_id);
     }
 }

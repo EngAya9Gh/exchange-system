@@ -85,7 +85,7 @@ class SimOrderService
             $agencyCost = $agencyProfit = null;
             if (!$isExempt && ($agentId = AgencyPricing::agentIdFor($buyer))) {
                 $agent = $locked[$agentId] ?? User::whereKey($agentId)->lockForUpdate()->firstOrFail();
-                $agencyCost = $package->ourPriceFor($agent);
+                $agencyCost = $package->ourPriceFor($agent, fresh: true);
                 $agencyProfit = round($price - $agencyCost, 2);
                 $agentCredit = $agent->has_unlimited_balance ? PHP_FLOAT_MAX : (float) $agent->balance + (float) $agent->balance_limit;
                 if ($agencyProfit < 0 && -$agencyProfit > $agentCredit) {

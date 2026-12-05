@@ -546,6 +546,13 @@ class AdminDashboard extends Component
         $this->activeTab = 'sim_orders';
     }
 
+    /** «فتح «الوكالات»» from a user's edit form in «إدارة المستخدمين» */
+    #[On('open-agencies')]
+    public function showAgencies(): void
+    {
+        $this->activeTab = 'agencies';
+    }
+
     #[On('open-transfer-receipt')]
     public function handleOpenTransferReceipt($id)
     {

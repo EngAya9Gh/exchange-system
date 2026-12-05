@@ -34,9 +34,21 @@ class Agency extends Model
         'twasul' => ['name' => 'تواصل', 'logo' => 'twasul.jpeg'],
     ];
 
+    protected static function booted(): void
+    {
+        // A new owner pays the agency's special wholesale prices from now on
+        static::saved(fn () => \App\Support\AgentWholesale::forget());
+    }
+
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    /** What its owner pays us instead of the general wholesale price, per package («سعر الجملة للوكيل») */
+    public function wholesalePrices(): HasMany
+    {
+        return $this->hasMany(AgencyWholesalePrice::class);
     }
 
     /** The wholesaler who owns the agency and manages its users («إدارة مستخدميني») */

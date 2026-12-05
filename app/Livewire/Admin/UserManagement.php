@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Livewire\Admin;
 
+use App\Models\Agency;
 use App\Models\User;
 use App\Services\ExchangeRateService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -129,6 +131,16 @@ class UserManagement extends Component
             'custom_vodafone_rate.max' => __('messages.custom_rate_invalid'),
         ]);
 
+        // An agency's owner stays in his agency (the field is not shown for him; «إلغاء الوكالة عن هذا الحساب» frees him)
+        $ownedAgency = $this->editingUserId ? Agency::where('owner_user_id', $this->editingUserId)->first() : null;
+        $agencyId = $ownedAgency?->id
+            ?? ($this->agency_id !== '' && Agency::whereKey($this->agency_id)->exists() ? (int) $this->agency_id : null);
+        // Agency accounts are customers only, never our staff
+        if ($agencyId && in_array($this->role, ['Super Admin', 'Agent'], true)) {
+            $this->addError('agency_id', __('messages.user_agency_staff'));
+            return;
+        }
+
         $data = [
             'name' => $this->name,
             'username' => $this->username,
@@ -142,7 +154,7 @@ class UserManagement extends Component
             'api_enabled' => $this->api_enabled,
             'api_allowed_ips' => trim($this->api_allowed_ips) ?: null,
             'is_wholesale' => $this->is_wholesale,
-            'agency_id' => $this->agency_id !== '' && \App\Models\Agency::whereKey($this->agency_id)->exists() ? (int) $this->agency_id : null,
+            'agency_id' => $agencyId,
         ];
 
         // Special rate: fixed until changed by hand. Saving it records today's general rate,
@@ -165,6 +177,10 @@ class UserManagement extends Component
             $user = User::findOrFail($this->editingUserId);
             
             $balanceBefore = $user->balance;
+            // Moved to another agency (or to us): the old agency's price category no longer applies
+            if ((int) $user->agency_id !== (int) $agencyId) {
+                $user->forceFill(['agency_price_level_id' => null]);
+            }
             
             $user->update($data);
             $user->syncRoles([$this->role]);
@@ -214,6 +230,28 @@ class UserManagement extends Component
 
         $this->showFormModal = false;
         $this->resetForm();
+    }
+
+    /**
+     * «إلغاء الوكالة عن هذا الحساب» in the edit form: an agency's owner becomes our customer again (our name, his
+     * balance as it is). The agency stays, without an owner: its users keep its name and pay our prices until it is
+     * given a new owner or disabled in «الوكالات». Applied at once.
+     */
+    public function removeAgencyFromUser(): void
+    {
+        $admin = auth()->user();
+        abort_unless($admin && ($admin->can('manage_users') || $admin->hasRole('Super Admin')), 403);
+        abort_unless($this->editingUserId, 404);
+
+        $user = User::findOrFail($this->editingUserId);
+        $agency = Agency::where('owner_user_id', $user->id)->firstOrFail();
+        DB::transaction(function () use ($user, $agency) {
+            $agency->update(['owner_user_id' => null]);
+            $user->forceFill(['agency_id' => null, 'agency_price_level_id' => null])->save();
+        });
+
+        $this->agency_id = '';
+        session()->flash('user_agency_success', __('messages.user_agency_removed', ['name' => $user->name, 'agency' => $agency->name]));
     }
 
     /** «🏷️ جملة» in the users list: one click switches the customer to wholesale package prices, or back. */
@@ -364,8 +402,13 @@ class UserManagement extends Component
         $customRatesToReview = User::customVodafoneRatesToReview($generalVodafoneRate);
         $editingUser = $this->editingUserId ? User::find($this->editingUserId) : null;
 
-        $agencies = \App\Models\Agency::orderBy('name')->get(['id', 'name', 'is_active', 'owner_user_id']);
+        $agencies = Agency::orderBy('name')->get(['id', 'name', 'is_active', 'owner_user_id']);
+        // «الوكالة» column: owners found by the agency itself (his own agency_id may be missing on old accounts)
+        $ownerAgencies = $agencies->whereNotNull('owner_user_id')->keyBy('owner_user_id');
+        $editingOwnedAgency = $editingUser
+            ? Agency::withCount(['users as members_count' => fn ($q) => $q->whereKeyNot($editingUser->id)])->where('owner_user_id', $editingUser->id)->first()
+            : null;
 
-        return view('livewire.admin.user-management', compact('users', 'availableRoles', 'generalVodafoneRate', 'customRatesToReview', 'editingUser', 'agencies'));
+        return view('livewire.admin.user-management', compact('users', 'availableRoles', 'generalVodafoneRate', 'customRatesToReview', 'editingUser', 'agencies', 'ownerAgencies', 'editingOwnedAgency'));
     }
 }

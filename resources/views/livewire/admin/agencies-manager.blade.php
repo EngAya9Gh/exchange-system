@@ -35,6 +35,12 @@
                                 <div class="text-[11px] font-bold mt-0.5 {{ $agency->owner ? 'text-fuchsia-700' : 'text-amber-700' }}">
                                     {{ $agency->owner ? '👑 ' . __('messages.agency_owner_is', ['name' => $agency->owner->name, 'username' => $agency->owner->username]) : '⚠️ ' . __('messages.agency_no_owner') }}
                                 </div>
+                                {{-- What the agent pays us: the general wholesale price, or his own on some packages --}}
+                                <div class="text-[11px] font-bold mt-0.5 text-teal-700">
+                                    🏷️ {{ $agency->wholesale_prices_count
+                                        ? __('messages.agency_wholesale_special_count', ['count' => $agency->wholesale_prices_count])
+                                        : ($agency->owner && !$agency->owner->is_wholesale ? __('messages.agency_wholesale_summary_normal') : __('messages.agency_wholesale_summary_general')) }}
+                                </div>
                             </div>
                         </div>
                         <button type="button" wire:click="toggleActive({{ $agency->id }})" role="switch" aria-checked="{{ $agency->is_active ? 'true' : 'false' }}"
@@ -57,6 +63,7 @@
                     </div>
 
                     <div class="mt-3 flex justify-end gap-2">
+                        <button type="button" wire:click="openWholesale({{ $agency->id }})" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-teal-50 text-teal-700 hover:bg-teal-100 transition">🏷️ {{ __('messages.agency_wholesale_btn') }}</button>
                         <button type="button" wire:click="openPrices({{ $agency->id }})" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 transition">💲 {{ __('messages.agencies_prices') }}</button>
                         <button type="button" wire:click="edit({{ $agency->id }})" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition">{{ __('messages.sim_edit') }}</button>
                     </div>
@@ -228,6 +235,20 @@
                 </div>
                 <div class="flex-1 min-h-0 overflow-y-auto px-6 py-5">
                     <livewire:agency.price-list :agency-id="$pricesAgency->id" :key="'admin-prices-' . $pricesAgency->id" />
+                </div>
+            </div>
+        </div>
+    @endif
+    {{-- What one agent pays us: the general wholesale price, or his own on some packages --}}
+    @if($wholesaleAgency)
+        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" wire:key="agent-wholesale-modal" @keydown.escape.window="$wire.closeWholesale()">
+            <div class="bg-white w-full sm:max-w-4xl rounded-t-3xl sm:rounded-3xl shadow-xl flex flex-col max-h-[100dvh] sm:max-h-[calc(100dvh-2rem)]">
+                <div class="shrink-0 px-6 pt-6 pb-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                    <h3 class="text-lg font-black text-slate-800">🏷️ {{ __('messages.agency_wholesale_title', ['name' => $wholesaleAgency->name]) }}</h3>
+                    <button type="button" wire:click="closeWholesale" class="shrink-0 w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-black">✕</button>
+                </div>
+                <div class="flex-1 min-h-0 overflow-y-auto px-6 py-5">
+                    <livewire:admin.agent-wholesale-prices :agency-id="$wholesaleAgency->id" :key="'agent-wholesale-' . $wholesaleAgency->id" />
                 </div>
             </div>
         </div>
