@@ -128,11 +128,55 @@
                             </label>
                             <p class="text-[11px] text-slate-500 leading-relaxed">{{ __('messages.agency_owner_new_hint') }}</p>
                         @else
-                            <div>
-                                <input type="text" dir="ltr" wire:model="ownerUsername" maxlength="255" placeholder="username" class="{{ $field }} font-mono">
-                                <p class="text-[11px] text-slate-400 mt-1">{{ __('messages.agency_owner_hint') }}</p>
-                                @error('ownerUsername') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
-                            </div>
+                            {{-- An existing account: searchable list by name, username or phone --}}
+                            @if($selectedOwner)
+                                <div class="flex items-center gap-3 rounded-xl bg-white border-2 border-fuchsia-300 px-3 py-2.5">
+                                    <span class="shrink-0 w-9 h-9 rounded-full bg-fuchsia-100 text-fuchsia-700 font-black flex items-center justify-center">{{ mb_substr($selectedOwner->name, 0, 1) }}</span>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="text-sm font-black text-slate-800 truncate">👑 {{ $selectedOwner->name }}</div>
+                                        <div class="text-[11px] text-slate-500 flex flex-wrap gap-x-2">
+                                            <span dir="ltr">@ {{ $selectedOwner->username }}</span>
+                                            @if($selectedOwner->phone)<span dir="ltr">📱 {{ $selectedOwner->phone }}</span>@endif
+                                        </div>
+                                    </div>
+                                    <button type="button" wire:click="clearOwner" class="shrink-0 text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg px-2.5 py-1.5 transition">{{ __('messages.agency_owner_change') }}</button>
+                                </div>
+                                <p class="text-[11px] text-slate-400">{{ __('messages.agency_owner_hint') }}</p>
+                            @else
+                                <div class="relative">
+                                    <span class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-slate-400">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"></path></svg>
+                                    </span>
+                                    <input type="search" wire:model.live.debounce.300ms="ownerSearch" autocomplete="off" placeholder="{{ __('messages.agency_owner_search') }}" class="{{ $field }} ps-9">
+                                </div>
+                                @if(trim($ownerSearch) !== '')
+                                    <div class="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100 max-h-64 overflow-y-auto shadow-sm">
+                                        @forelse($ownerResults as [$candidate, $problem])
+                                            <button type="button" wire:key="owner-option-{{ $candidate->id }}"
+                                                @if($problem) disabled @else wire:click="selectOwner({{ $candidate->id }})" @endif
+                                                class="w-full text-start flex items-center gap-3 px-3 py-2.5 transition {{ $problem ? 'opacity-60 cursor-not-allowed' : 'hover:bg-fuchsia-50' }}">
+                                                <span class="shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-600 text-sm font-black flex items-center justify-center">{{ mb_substr($candidate->name, 0, 1) }}</span>
+                                                <span class="flex-1 min-w-0">
+                                                    <span class="block text-sm font-black text-slate-800 truncate">{{ $candidate->name }}</span>
+                                                    <span class="block text-[11px] text-slate-500 truncate">
+                                                        <span dir="ltr">@ {{ $candidate->username }}</span>
+                                                        @if($candidate->phone) · <span dir="ltr">{{ $candidate->phone }}</span>@endif
+                                                    </span>
+                                                    @if($problem)
+                                                        <span class="block text-[11px] font-bold text-amber-700">{{ __($problem) }}</span>
+                                                    @endif
+                                                </span>
+                                                <span class="shrink-0 text-[11px] font-bold text-slate-400" dir="ltr">{{ number_format((float) $candidate->balance, 2) }} ₺</span>
+                                            </button>
+                                        @empty
+                                            <div class="px-3 py-4 text-center text-xs font-bold text-slate-400">{{ __('messages.agency_owner_no_match') }}</div>
+                                        @endforelse
+                                    </div>
+                                @else
+                                    <p class="text-[11px] text-slate-400">{{ __('messages.agency_owner_search_hint') }}</p>
+                                @endif
+                            @endif
+                            @error('ownerUsername') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
                         @endif
                     </div>
                     <div>

@@ -236,7 +236,7 @@ class AgencyPanelTest extends TestCase
         $this->assertStringContainsString('+905551112233', $this->agency->unavailableMessage());
 
         // Someone already logged in is signed out at the next page
-        $this->actingAs($this->owner)->get('/ar/apps')->assertRedirect(route('login'));
+        $this->actingAs($this->owner)->get('/ar/apps')->assertRedirect(route('login', ['a' => 'mohammed'])); // on his agency's page
         $this->assertGuest();
 
         // And cannot be charged for an order
@@ -505,6 +505,38 @@ class AgencyPanelTest extends TestCase
         Livewire::actingAs($this->member())->test(DepositFunds::class)
             ->assertSee('شام كاش')->assertSee('Mohammed · 0991234567')->assertSee('sham.jpg')
             ->assertDontSee(__('messages.agency_deposit_contact_method'));
+    }
+
+    public function test_admin_picks_an_existing_owner_from_a_searchable_list(): void
+    {
+        $ali = User::factory()->create(['name' => 'Ali Mobile', 'username' => 'alimob', 'phone' => '905551234567']);
+        $ali->assignRole('Customer');
+        $staff = User::factory()->create(['name' => 'Ali Staff', 'username' => 'alistaff']);
+        $staff->assignRole('Agent');
+        $this->member(['name' => 'Ali Shop', 'username' => 'alishop']);     // already a user of «محمد للاتصالات»
+
+        $component = Livewire::actingAs($this->admin)->test(AgenciesManager::class)
+            ->call('create')
+            ->set('ownerMode', 'existing')
+            ->assertSee(__('messages.agency_owner_search_hint'))
+            ->set('ownerSearch', 'Ali')
+            ->assertSee('Ali Mobile')
+            ->assertDontSee('Ali Staff')                                      // staff never listed
+            ->assertSee('Ali Shop')->assertSee(__('messages.agency_owner_in_other_agency'))
+            ->set('ownerSearch', '1234567')                                    // by phone too
+            ->assertSee('Ali Mobile')
+            ->set('ownerSearch', 'zzz')
+            ->assertSee(__('messages.agency_owner_no_match'))
+            ->call('selectOwner', $staff->id)
+            ->assertHasErrors(['ownerUsername'])
+            ->call('selectOwner', $ali->id)
+            ->assertHasNoErrors()
+            ->assertSet('ownerUsername', 'alimob')
+            ->assertSet('ownerSearch', '')
+            ->assertSee('Ali Mobile')->assertSee(__('messages.agency_owner_change'));
+
+        $component->set('name', 'Ali Telekom')->set('whatsapp', '905554443322')->call('save')->assertHasNoErrors();
+        $this->assertSame($ali->id, Agency::where('slug', 'ali-telekom')->sole()->owner_user_id);
     }
 }
 

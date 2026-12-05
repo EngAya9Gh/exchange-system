@@ -16,7 +16,7 @@
 
     {{-- Header --}}
     <nav class="relative z-10 px-4 sm:px-6 py-5 flex justify-between items-center gap-3 max-w-6xl mx-auto">
-        <a href="{{ route('sims.balance') }}" class="shrink-0">
+        <a href="{{ route('sims.balance', \App\Support\Brand::linkParams()) }}" class="shrink-0">
             <x-brand-logo class="h-14 sm:h-20 drop-shadow-xl {{ \App\Support\Brand::agency() ? '' : 'brightness-200' }}" :dark="true" />
         </a>
         <div class="flex items-center gap-2 sm:gap-3">
@@ -26,7 +26,7 @@
                         class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition {{ app()->getLocale() === $code ? 'bg-white text-slate-900' : 'text-white/80 hover:text-white' }}">{{ $label }}</a>
                 @endforeach
             </div>
-            <a href="{{ route('login') }}" class="px-3 sm:px-5 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold rounded-xl backdrop-blur-md transition-all whitespace-nowrap">
+            <a href="{{ route('login', \App\Support\Brand::linkParams()) }}" class="px-3 sm:px-5 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold rounded-xl backdrop-blur-md transition-all whitespace-nowrap">
                 {{ __('messages.sim_public_dealer') }}
             </a>
         </div>

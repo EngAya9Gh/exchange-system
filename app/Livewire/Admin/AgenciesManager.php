@@ -26,6 +26,8 @@ class AgenciesManager extends Component
     // The wholesaler who owns it and manages its users: an existing account (by username, '' = none yet) …
     public string $ownerMode = 'existing';
     public string $ownerUsername = '';
+    // Typed in the searchable list of existing accounts (name, username or phone)
+    public string $ownerSearch = '';
     // … or a new account opened right here
     public string $newOwnerName = '';
     public string $newOwnerUsername = '';
@@ -115,13 +117,7 @@ class AgenciesManager extends Component
             $this->ownerUsername = trim($this->ownerUsername);
             if ($this->ownerUsername !== '') {
                 $owner = User::where('username', $this->ownerUsername)->first();
-                $problem = match (true) {
-                    !$owner => 'messages.agency_owner_not_found',
-                    $owner->hasAnyRole(['Super Admin', 'Agent']) => 'messages.agency_owner_is_staff',
-                    $owner->ownedAgency && $owner->ownedAgency->id !== $this->editingId => 'messages.agency_owner_has_agency',
-                    $owner->agency_id && $owner->agency_id !== $this->editingId => 'messages.agency_owner_in_other_agency',
-                    default => null,
-                };
+                $problem = $owner ? $this->ownerProblem($owner) : 'messages.agency_owner_not_found';
                 if ($problem) {
                     $this->addError('ownerUsername', __($problem));
                     return;
@@ -166,6 +162,37 @@ class AgenciesManager extends Component
         session()->flash('agency_success', __('messages.agency_saved'));
     }
 
+    /** Why this account cannot own the agency being edited (null = it can): never staff, two levels only */
+    protected function ownerProblem(User $owner): ?string
+    {
+        return match (true) {
+            $owner->hasAnyRole(['Super Admin', 'Agent']) => 'messages.agency_owner_is_staff',
+            $owner->ownedAgency && $owner->ownedAgency->id !== $this->editingId => 'messages.agency_owner_has_agency',
+            $owner->agency_id && $owner->agency_id !== $this->editingId => 'messages.agency_owner_in_other_agency',
+            default => null,
+        };
+    }
+
+    /** Picked from the searchable list */
+    public function selectOwner(int $id): void
+    {
+        $this->authorizeManage();
+        $owner = User::findOrFail($id);
+        if ($problem = $this->ownerProblem($owner)) {
+            $this->addError('ownerUsername', __($problem));
+            return;
+        }
+        $this->resetErrorBag('ownerUsername');
+        $this->ownerUsername = (string) $owner->username;
+        $this->ownerSearch = '';
+    }
+
+    public function clearOwner(): void
+    {
+        $this->ownerUsername = '';
+        $this->ownerSearch = '';
+    }
+
     public function removeLogo(): void
     {
         $this->authorizeManage();
@@ -193,13 +220,33 @@ class AgenciesManager extends Component
     protected function resetForm(): void
     {
         $this->resetValidation();
-        $this->reset(['editingId', 'name', 'slug', 'whatsapp', 'ownerMode', 'ownerUsername', 'newOwnerName', 'newOwnerUsername', 'newOwnerPhone', 'newOwnerPassword', 'newOwnerWholesale', 'isActive', 'logo', 'currentLogo']);
+        $this->reset(['editingId', 'name', 'slug', 'whatsapp', 'ownerMode', 'ownerUsername', 'ownerSearch', 'newOwnerName', 'newOwnerUsername', 'newOwnerPhone', 'newOwnerPassword', 'newOwnerWholesale', 'isActive', 'logo', 'currentLogo']);
     }
 
     public function render()
     {
+        // The owner list: accounts matching what was typed (staff never listed); those that cannot own this
+        // agency are shown greyed out with the reason
+        $ownerResults = collect();
+        $search = trim($this->ownerSearch);
+        if ($this->showForm && $this->ownerMode === 'existing' && $search !== '') {
+            $ownerResults = User::with(['ownedAgency', 'agency'])
+                ->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['Super Admin', 'Agent']))
+                ->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('username', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%"))
+                ->orderBy('name')
+                ->limit(8)
+                ->get()
+                ->map(fn (User $user) => [$user, $this->ownerProblem($user)]);
+        }
+
         return view('livewire.admin.agencies-manager', [
             'agencies' => Agency::with('owner')->withCount('users')->withSum('users', 'balance')->orderBy('name')->get(),
+            'ownerResults' => $ownerResults,
+            'selectedOwner' => $this->showForm && $this->ownerMode === 'existing' && $this->ownerUsername !== ''
+                ? User::where('username', $this->ownerUsername)->first()
+                : null,
         ]);
     }
 }

@@ -45,7 +45,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'localeViewPath'          => \Mcamara\LaravelLocalization\Middleware\LaravelLocalizationViewPath::class,
         ]);
 
-        $middleware->redirectGuestsTo(fn (\Illuminate\Http\Request $request) => route('login'));
+        // A session that ended: the sign-in page of the agency whose user last signed in here, ours otherwise
+        $middleware->redirectGuestsTo(fn (\Illuminate\Http\Request $request) => \App\Support\Brand::loginUrl());
         $middleware->redirectUsersTo(function (\Illuminate\Http\Request $request) {
             if (auth()->check() && auth()->user()->hasAnyRole(['Super Admin', 'Agent'])) {
                 return route('admin.dashboard');

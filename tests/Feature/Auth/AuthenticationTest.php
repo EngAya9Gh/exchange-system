@@ -77,9 +77,10 @@ class AuthenticationTest extends TestCase
 
         $component->call('logout');
 
+        // Straight to the sign-in page (ours; an agency's user gets his agency's, see AgencyBrandTest)
         $component
             ->assertHasNoErrors()
-            ->assertRedirect('/');
+            ->assertRedirect(route('login'));
 
         $this->assertGuest();
     }

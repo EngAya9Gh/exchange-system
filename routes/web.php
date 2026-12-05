@@ -40,13 +40,11 @@ Route::get('agency-logo/{agency}', function (\App\Models\Agency $agency) {
 
 // «وكالة» entry link: remembers the agency for this browser (name, logo and WhatsApp on the guest pages, and the
 // account registered from it), then opens the login page. An unknown or stopped link shows our own brand.
+// The agency's entry link: its own sign-in page (/login?a={slug}). Our plain /login always shows ours.
 Route::get('a/{slug}', function (string $slug) {
     $agency = \App\Models\Agency::where('slug', $slug)->first();
-    $cookie = $agency
-        ? cookie(\App\Support\Brand::COOKIE, $agency->slug, 60 * 24 * 365)
-        : cookie()->forget(\App\Support\Brand::COOKIE);
 
-    return redirect('/login')->withCookie($cookie);
+    return redirect()->route('login', $agency ? ['a' => $agency->slug] : []);
 })->name('agency.enter');
 
 Route::group([
@@ -196,10 +194,12 @@ Route::get('bill-receipts-preview/test', function () {
 
 // Fallback route to force logout if JS is broken
 Route::get('/force-logout', function () {
+    // An agency's user goes back to his agency's sign-in page
+    $loginUrl = \App\Support\Brand::loginUrl(auth()->user());
     auth()->logout();
     session()->invalidate();
     session()->regenerateToken();
-    return redirect('/login');
+    return redirect($loginUrl);
 })->name('force-logout');
 
 Route::get('/setup-telegram-webhook', function (\Illuminate\Http\Request $request) {

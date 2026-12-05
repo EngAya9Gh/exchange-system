@@ -22,7 +22,7 @@
             <div class="flex justify-between items-center mb-2">
                 <x-input-label for="password" :value="__('كلمة المرور')" class="text-slate-700 font-bold mb-0" />
                 @if (Route::has('password.request'))
-                    <a class="text-xs font-bold text-primary-600 hover:text-primary-700 transition" href="{{ route('password.request') }}">
+                    <a class="text-xs font-bold text-primary-600 hover:text-primary-700 transition" href="{{ route('password.request', \App\Support\Brand::linkParams()) }}">
                         {{ __('نسيت الكلمة؟') }}
                     </a>
                 @endif
@@ -62,7 +62,7 @@
     </form>
 
     {{-- Public SIM balance check (no login needed) --}}
-    <a href="{{ route('sims.balance', \App\Support\Brand::agency() ? ['a' => \App\Support\Brand::agency()->slug] : []) }}"
+    <a href="{{ route('sims.balance', \App\Support\Brand::linkParams()) }}"
         class="mt-6 flex items-center justify-between gap-3 p-4 rounded-2xl bg-primary-50 hover:bg-primary-100 border border-primary-100 transition group">
         <span class="flex items-center gap-3">
             <span class="w-10 h-10 shrink-0 rounded-xl bg-white text-primary-600 flex items-center justify-center shadow-sm">

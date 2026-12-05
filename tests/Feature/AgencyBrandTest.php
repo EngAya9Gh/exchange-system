@@ -88,18 +88,81 @@ class AgencyBrandTest extends TestCase
 
     public function test_agency_link_sets_the_brand_for_guests(): void
     {
-        $this->get('/a/mohammed')->assertRedirect('/login')->assertCookie(Brand::COOKIE, 'mohammed');
-        $this->get('/a/unknown')->assertRedirect('/login')->assertCookieExpired(Brand::COOKIE);
+        // The agency's link opens its own sign-in page; an unknown one opens ours
+        $this->get('/a/mohammed')->assertRedirect('/login?a=mohammed')->assertCookieMissing(Brand::COOKIE);
+        $this->get('/a/unknown')->assertRedirect('/login');
 
-        // The login page says the agency's name, not ours
-        $this->withCookie(Brand::COOKIE, 'mohammed')->get('/login')
-            ->assertOk()->assertSee('محمد للاتصالات')->assertDontSee('Teacher VC');
-        Brand::forgetCache();
-        $this->defaultCookies = []; // a browser that never opened the agency link
-        $this->get('/login')->assertOk()->assertSee('Teacher VC')->assertDontSee('محمد للاتصالات');
+        // The agency's sign-in page says its name, not ours, and its links keep it
+        $this->get('/login?a=mohammed')->assertOk()->assertSee('محمد للاتصالات')->assertDontSee('Teacher VC')
+            ->assertSee('forgot-password?a=mohammed', false);
+        $this->get('/forgot-password?a=mohammed')->assertOk()->assertSee('wa.me/905551112233', false)
+            ->assertSee('login?a=mohammed', false);
 
         // The shared balance-check link carries the agency: its WhatsApp, not ours
         $this->get('/ar/sim-balance?a=mohammed')->assertOk()->assertSee('wa.me/905551112233', false)->assertDontSee('905392065497');
+    }
+
+    /** (owner, 2026-12-05) Our main address /login always shows ours, even on a browser an agency's user used */
+    public function test_main_login_page_always_shows_our_brand(): void
+    {
+        $this->get('/login')->assertOk()->assertSee('Teacher VC')->assertDontSee('محمد للاتصالات');
+
+        // The agency remembered on this browser (its user signed in here before) changes nothing on our page …
+        $this->agency->update(['logo_path' => 'storage/agencies/m.png', 'color' => '#2563eb']);
+        Brand::forgetCache();
+        $this->withCookie(Brand::COOKIE, 'mohammed')->get('/login')
+            ->assertOk()->assertSee('Teacher VC')->assertDontSee('محمد للاتصالات')->assertDontSee('905551112233')
+            ->assertDontSee('agency-logo', false)->assertDontSee('--brand-600', false);
+        Brand::forgetCache();
+        $this->get('/login?a=mohammed')->assertSee('agency-logo', false)->assertSee('--brand-600', false);
+        Brand::forgetCache();
+        $this->withCookie(Brand::COOKIE, 'mohammed')->get('/forgot-password')
+            ->assertOk()->assertSee('wa.me/905392065497', false)->assertDontSee('905551112233');
+
+        // … it only sends him back to his agency's sign-in page when his session has ended
+        $this->withCookie(Brand::COOKIE, 'mohammed')->get('/ar/sims')->assertRedirect('/login?a=mohammed');
+        $this->defaultCookies = [];
+        $this->get('/ar/sims')->assertRedirect('/login');
+    }
+
+    public function test_a_livewire_update_keeps_the_agency_of_the_page_it_came_from(): void
+    {
+        $update = fn (string $referer) => $this->app->instance('request', \Illuminate\Http\Request::create(
+            '/livewire/update', 'POST', server: ['HTTP_X_LIVEWIRE' => '1', 'HTTP_REFERER' => $referer]
+        ));
+
+        $update('http://localhost/ar/sim-balance?a=mohammed');
+        $this->assertSame('mohammed', Brand::guestAgency()?->slug);
+
+        // Our plain page, or a page of another site: ours
+        $update('http://localhost/ar/sim-balance');
+        $this->assertNull(Brand::guestAgency());
+        $update('https://elsewhere.example/?a=mohammed');
+        $this->assertNull(Brand::guestAgency());
+    }
+
+    public function test_signing_in_remembers_the_agency_and_signing_out_returns_to_its_page(): void
+    {
+        $this->theirs->forceFill(['username' => 'their-shop'])->save();
+        $this->ours->forceFill(['username' => 'our-shop'])->save();
+
+        // The agency's user: remembered, and signing out leads to his agency's sign-in page
+        $this->post('/login', ['username' => 'their-shop', 'password' => 'password'])
+            ->assertRedirect(route('apps', absolute: false))->assertCookie(Brand::COOKIE, 'mohammed');
+        Volt::test('logout-button')->call('logout')->assertRedirect('/login?a=mohammed');
+        $this->assertGuest();
+
+        // Our customer (or our staff) on the same browser: forgotten, and signing out leads to ours
+        $this->post('/login', ['username' => 'our-shop', 'password' => 'password'])
+            ->assertRedirect(route('apps', absolute: false))->assertCookieExpired(Brand::COOKIE);
+        Volt::test('logout-button')->call('logout')->assertRedirect('/login');
+
+        $this->actingAs($this->theirs)->get('/force-logout')->assertRedirect('/login?a=mohammed');
+        $this->actingAs($this->ours)->get('/force-logout')->assertRedirect('/login');
+
+        // A disabled agency's user is told on his agency's page (its number, never ours)
+        $this->agency->update(['is_active' => false]);
+        $this->actingAs($this->theirs->fresh())->get('/ar/sims')->assertRedirect('/login?a=mohammed');
     }
 
     public function test_dashboard_shows_the_agency_name_to_its_users_only(): void

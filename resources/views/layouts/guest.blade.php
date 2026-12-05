@@ -49,7 +49,8 @@
                     </a>
                 </div>
                 @endauth
-                <a href="{{ url('/ar/rates') }}">
+                {{-- Our logo opens our rates; an agency's (its users have no transfers) opens its sign-in page --}}
+                <a href="{{ \App\Support\Brand::agency() ? route('login', \App\Support\Brand::linkParams()) : url('/ar/rates') }}">
                     <x-brand-logo class="h-28 drop-shadow-md hover:scale-105 transition-transform duration-300 cursor-pointer" />
                 </a>
             </div>

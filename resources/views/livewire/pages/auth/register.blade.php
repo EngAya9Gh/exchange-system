@@ -95,7 +95,7 @@ new #[Layout('layouts.guest')] class extends Component {
         </div>
 
         <div class="mt-6 text-center">
-            <p class="text-sm text-slate-500 font-bold">لديك حساب بالفعل؟ <a href="{{ route('login') }}"
+            <p class="text-sm text-slate-500 font-bold">لديك حساب بالفعل؟ <a href="{{ route('login', \App\Support\Brand::linkParams()) }}"
                     class="text-primary-600 hover:text-primary-700 transition" wire:navigate>تسجيل الدخول</a></p>
         </div>
     </form>
