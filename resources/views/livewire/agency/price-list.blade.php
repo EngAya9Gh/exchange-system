@@ -5,7 +5,7 @@
     $inputClass = 'block w-full ' . $fieldClass;
     $generalCount = max(0, $membersCount - $levels->where('is_default', false)->sum('users_count'));
     // Our admin sees the same screen in words that cannot be taken for the agent's own (wholesale) price with us
-    $adminWords = ['agency_prices_hint', 'agency_prices_general_hint', 'agency_prices_col_ours', 'agency_prices_col_cost', 'agency_prices_col_yours', 'agency_prices_col_profit', 'agency_prices_quick_fill', 'agency_prices_below_cost', 'agency_prices_save'];
+    $adminWords = ['agency_prices_hint', 'agency_prices_general_hint', 'agency_prices_col_ours', 'agency_prices_col_cost', 'agency_prices_col_yours', 'agency_prices_col_profit', 'agency_prices_quick_fill', 'agency_prices_quick_fill_example', 'agency_prices_below_cost', 'agency_prices_save'];
     $say = fn (string $key) => __('messages.' . $key . ($asAdmin && in_array($key, $adminWords, true) ? '_admin' : ''));
 @endphp
 
@@ -69,18 +69,22 @@
         @endif
     </div>
 
-    {{-- Quick fill --}}
-    <form wire:submit="fillFromCost" class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-black text-slate-600">⚡ {{ $say('agency_prices_quick_fill') }}</span>
-        <input type="number" step="0.01" min="0" wire:model="fillAmount" class="{{ $fieldClass }} w-24" dir="ltr">
-        <select wire:model="fillMode" class="{{ $fieldClass }} w-20 font-bold" dir="ltr">
-            <option value="amount">₺</option>
-            <option value="percent">%</option>
-        </select>
-        <button type="submit" class="px-3.5 py-2.5 rounded-xl text-xs font-black text-white bg-slate-800 hover:bg-slate-900 transition">{{ __('messages.agency_prices_fill') }}</button>
-        <button type="button" wire:click="clearPrices" class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">{{ __('messages.agency_prices_clear') }}</button>
-    </form>
-    @error('fillAmount') <p class="text-rose-600 text-xs font-bold -mt-3">{{ $message }}</p> @enderror
+    {{-- Quick fill: every package's box at once, from what the agent pays us plus his profit --}}
+    <div class="rounded-2xl border border-slate-100 bg-slate-50/60 p-3 sm:p-4 space-y-2">
+        <div class="text-xs font-black text-slate-700">⚡ {{ __('messages.agency_prices_quick_fill_title') }}</div>
+        <form wire:submit="fillFromCost" class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-slate-600">{{ $say('agency_prices_quick_fill') }}</span>
+            <input type="number" step="0.01" min="0" wire:model="fillAmount" class="{{ $fieldClass }} w-24" dir="ltr">
+            <select wire:model="fillMode" class="{{ $fieldClass }} w-20 font-bold" dir="ltr">
+                <option value="amount">₺</option>
+                <option value="percent">%</option>
+            </select>
+            <button type="submit" class="px-3.5 py-2.5 rounded-xl text-xs font-black text-white bg-slate-800 hover:bg-slate-900 transition">{{ __('messages.agency_prices_fill') }}</button>
+            <button type="button" wire:click="clearPrices" class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition">{{ __('messages.agency_prices_clear') }}</button>
+        </form>
+        @error('fillAmount') <p class="text-rose-600 text-xs font-bold">{{ $message }}</p> @enderror
+        <p class="text-[11px] text-slate-500 leading-relaxed">💡 {{ $say('agency_prices_quick_fill_example') }}</p>
+    </div>
 
     @if (session()->has('agency_prices_info'))
         <div class="p-3 bg-sky-50 text-sky-800 rounded-xl border border-sky-100 text-sm font-bold">{{ session('agency_prices_info') }}</div>

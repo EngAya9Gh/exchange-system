@@ -20,6 +20,15 @@ class UserManagement extends Component
     public string $roleFilter = 'all';
 
     // Form fields for create/edit
+    /** Tabs of the add / edit dialog and the fields on each (a failed save opens the first tab with an error) */
+    public const FORM_TABS = [
+        'account' => ['name', 'username', 'email', 'phone', 'password', 'role', 'is_active', 'two_factor_enabled', 'receives_telegram_alerts'],
+        'balance' => ['balance', 'has_unlimited_balance', 'balance_limit'],
+        'prices' => ['custom_vodafone_rate', 'is_wholesale', 'agency_id'],
+        'api' => ['api_enabled', 'api_allowed_ips'],
+    ];
+    public string $formTab = 'account';
+
     public ?int $editingUserId = null;
     public string $name = '';
     public string $username = '';
@@ -125,11 +134,16 @@ class UserManagement extends Component
         }
 
         $this->custom_vodafone_rate = trim(str_replace(',', '.', $this->custom_vodafone_rate));
-        $this->validate($rules, [
-            'custom_vodafone_rate.numeric' => __('messages.custom_rate_invalid'),
-            'custom_vodafone_rate.min' => __('messages.custom_rate_invalid'),
-            'custom_vodafone_rate.max' => __('messages.custom_rate_invalid'),
-        ]);
+        try {
+            $this->validate($rules, [
+                'custom_vodafone_rate.numeric' => __('messages.custom_rate_invalid'),
+                'custom_vodafone_rate.min' => __('messages.custom_rate_invalid'),
+                'custom_vodafone_rate.max' => __('messages.custom_rate_invalid'),
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->formTab = static::tabForFields(array_keys($e->errors()));
+            throw $e;
+        }
 
         // An agency's owner stays in his agency (the field is not shown for him; «إلغاء الوكالة عن هذا الحساب» frees him)
         $ownedAgency = $this->editingUserId ? Agency::where('owner_user_id', $this->editingUserId)->first() : null;
@@ -138,6 +152,7 @@ class UserManagement extends Component
         // Agency accounts are customers only, never our staff
         if ($agencyId && in_array($this->role, ['Super Admin', 'Agent'], true)) {
             $this->addError('agency_id', __('messages.user_agency_staff'));
+            $this->formTab = 'prices';
             return;
         }
 
@@ -366,6 +381,17 @@ class UserManagement extends Component
         return $whole . '.' . str_pad(rtrim($decimals, '0'), 2, '0');
     }
 
+    public static function tabForFields(array $fields): string
+    {
+        foreach (self::FORM_TABS as $tab => $tabFields) {
+            if (array_intersect($fields, $tabFields)) {
+                return $tab;
+            }
+        }
+
+        return 'account';
+    }
+
     public function closeModal(): void
     {
         $this->showFormModal = false;
@@ -374,7 +400,7 @@ class UserManagement extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingUserId', 'name', 'username', 'email', 'phone', 'password', 'balance', 'has_unlimited_balance', 'balance_limit', 'custom_vodafone_rate', 'is_wholesale', 'agency_id', 'api_enabled', 'api_allowed_ips', 'newApiToken', 'role', 'is_active', 'two_factor_enabled', 'receives_telegram_alerts']);
+        $this->reset(['editingUserId', 'name', 'username', 'email', 'phone', 'password', 'balance', 'has_unlimited_balance', 'balance_limit', 'custom_vodafone_rate', 'is_wholesale', 'agency_id', 'api_enabled', 'api_allowed_ips', 'newApiToken', 'role', 'is_active', 'two_factor_enabled', 'receives_telegram_alerts', 'formTab']);
         $this->resetValidation();
         $this->role = 'Customer';
     }

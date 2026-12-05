@@ -878,7 +878,52 @@ class AgencyPanelTest extends TestCase
         // Our staff are never agency accounts
         Livewire::actingAs($this->admin)->test(UserManagement::class)
             ->call('editUser', $member->id)->set('agency_id', (string) $this->agency->id)->set('role', 'Agent')->call('saveUser')
-            ->assertHasErrors('agency_id');
+            ->assertHasErrors('agency_id')
+            ->assertSet('formTab', 'prices');
         $this->assertNull($member->fresh()->agency_id);
+    }
+
+    public function test_the_user_form_is_in_tabs_and_a_failed_save_opens_the_tab_with_the_error(): void
+    {
+        $form = Livewire::actingAs($this->admin)->test(UserManagement::class)
+            ->call('editUser', $this->owner->id)
+            ->assertSet('formTab', 'account')
+            ->assertSee(__('messages.user_form_tab_account'))
+            ->assertSee(__('messages.user_form_tab_balance'))
+            ->assertSee(__('messages.user_form_tab_prices'))
+            ->assertSee(__('messages.user_form_tab_api'))
+            ->assertSee(__('messages.users_agency_owner') . ': ' . $this->agency->name);
+
+        // A bad credit limit while on another tab: the save opens «الرصيد»
+        $form->set('formTab', 'prices')->set('name', 'Owner')->set('has_unlimited_balance', false)->set('balance_limit', -5)
+            ->call('saveUser')
+            ->assertHasErrors('balance_limit')
+            ->assertSet('formTab', 'balance');
+
+        // An empty name: «الحساب»
+        $form->set('balance_limit', 0)->set('name', '')->call('saveUser')
+            ->assertHasErrors('name')
+            ->assertSet('formTab', 'account');
+
+        // A new account starts on the first tab, without the API one
+        $form->call('closeModal')->call('createNewUser')
+            ->assertSet('formTab', 'account')
+            ->assertDontSee(__('messages.user_form_tab_api'));
+    }
+
+    public function test_the_quick_fill_says_what_it_does(): void
+    {
+        Livewire::actingAs($this->admin)->test(PriceList::class, ['agencyId' => $this->agency->id])
+            ->assertSee(__('messages.agency_prices_quick_fill_title'))
+            ->assertSee(__('messages.agency_prices_quick_fill_admin'))
+            ->assertSee(__('messages.agency_prices_quick_fill_example_admin'));
+        Livewire::actingAs($this->owner)->test(PriceList::class, ['agencyId' => $this->agency->id])
+            ->assertSee(__('messages.agency_prices_quick_fill'))
+            ->assertSee(__('messages.agency_prices_quick_fill_example'))
+            ->assertDontSee(__('messages.agency_prices_quick_fill_example_admin'));
+
+        Livewire::actingAs($this->admin)->test(AgentWholesalePrices::class, ['agencyId' => $this->agency->id])
+            ->assertSee(__('messages.agency_wholesale_quick_fill'))
+            ->assertSee(__('messages.agency_wholesale_quick_fill_example'));
     }
 }

@@ -28,15 +28,19 @@
         <div class="rounded-2xl p-3 bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800">⚠️ {{ __('messages.agency_wholesale_no_owner') }}</div>
     @endif
 
-    {{-- Quick fill --}}
-    <form wire:submit="fillFromGeneral" class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-black text-slate-600">⚡ {{ __('messages.agency_wholesale_quick_fill') }}</span>
-        <input type="number" step="0.01" min="0" wire:model="fillAmount" class="{{ $fieldClass }} w-24" dir="ltr">
-        <span class="text-xs font-black text-slate-500">₺</span>
-        <button type="submit" class="px-3.5 py-2.5 rounded-xl text-xs font-black text-white bg-slate-800 hover:bg-slate-900 transition">{{ __('messages.agency_prices_fill') }}</button>
-        <button type="button" wire:click="clearPrices" class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">{{ __('messages.agency_wholesale_clear') }}</button>
-    </form>
-    @error('fillAmount') <p class="text-rose-600 text-xs font-bold -mt-3">{{ $message }}</p> @enderror
+    {{-- Quick fill: every package's box at once, the general wholesale price minus a discount --}}
+    <div class="rounded-2xl border border-slate-100 bg-slate-50/60 p-3 sm:p-4 space-y-2">
+        <div class="text-xs font-black text-slate-700">⚡ {{ __('messages.agency_prices_quick_fill_title') }}</div>
+        <form wire:submit="fillFromGeneral" class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold text-slate-600">{{ __('messages.agency_wholesale_quick_fill') }}</span>
+            <input type="number" step="0.01" min="0" wire:model="fillAmount" class="{{ $fieldClass }} w-24" dir="ltr">
+            <span class="text-xs font-black text-slate-500">₺</span>
+            <button type="submit" class="px-3.5 py-2.5 rounded-xl text-xs font-black text-white bg-slate-800 hover:bg-slate-900 transition">{{ __('messages.agency_prices_fill') }}</button>
+            <button type="button" wire:click="clearPrices" class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition">{{ __('messages.agency_wholesale_clear') }}</button>
+        </form>
+        @error('fillAmount') <p class="text-rose-600 text-xs font-bold">{{ $message }}</p> @enderror
+        <p class="text-[11px] text-slate-500 leading-relaxed">💡 {{ __('messages.agency_wholesale_quick_fill_example') }}</p>
+    </div>
 
     @if (session()->has('agent_wholesale_info'))
         <div class="p-3 bg-sky-50 text-sky-800 rounded-xl border border-sky-100 text-sm font-bold">{{ session('agent_wholesale_info') }}</div>
