@@ -10,10 +10,10 @@
     // One color family per kind of package (SimPackage::cardTheme), for the card AND the SIM drawn on it,
     // so packages that look alike are told apart at a glance.
     $themes = [
-        'local' => [ // Tele CARD line: red, white SIM with a gold chip
-            'header' => 'from-red-500 via-red-600 to-rose-800', 'glow' => 'bg-orange-300/25',
-            'selected' => 'border-red-500 ring-4 ring-red-100', 'idle' => 'border-slate-100 hover:border-red-200',
-            'cta' => 'bg-red-50 text-red-700 group-hover:bg-red-600 group-hover:text-white', 'ctaOn' => 'bg-red-600 text-white shadow-md shadow-red-600/30',
+        'local' => [ // Türk Telekom / Tele CARD line: the brand color (our red, or the agency's own), white SIM with a gold chip
+            'header' => 'from-primary-500 via-primary-600 to-accent-800', 'glow' => 'bg-orange-300/25',
+            'selected' => 'border-primary-500 ring-4 ring-primary-100', 'idle' => 'border-slate-100 hover:border-primary-200',
+            'cta' => 'bg-primary-50 text-primary-700 group-hover:bg-primary-600 group-hover:text-white', 'ctaOn' => 'bg-primary-600 text-white shadow-md shadow-primary-600/30',
             'simBody' => '#ffffff', 'simBar' => '#e2e8f0', 'simMark' => '#fcd34d', 'simLine' => '#b45309',
         ],
         'fast' => [ // ⚡ HIZLI: orange, black SIM with a gold chip

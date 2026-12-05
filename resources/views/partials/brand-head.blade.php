@@ -1,16 +1,16 @@
 {{--
     Tab title, icon and installed-app details of the brand the viewer sees: the agency's («وكالة») or ours.
     The manifest URL carries the agency (?a=slug) because browsers fetch it without cookies.
-    The agency's own color (if it chose one) replaces ours: every primary-* class reads these --brand-* shades.
+    The agency's own color (if it chose one) replaces ours: every primary-* / accent-* class reads these shades.
     Optional: $fallbackTitle.
 --}}
 @php
     $headAgency = \App\Support\Brand::agency();
     $headIcon = $headAgency?->logoUrl() ?? asset('logo.png?v=2');
-    $headPalette = $headAgency?->palette() ?? [];
+    $headColors = $headAgency?->cssVariables() ?? '';
 @endphp
-@if($headPalette)
-    <style>:root{@foreach($headPalette as $shade => $rgb)--brand-{{ $shade }}:{{ $rgb }};@endforeach}</style>
+@if($headColors !== '')
+    <style>:root{ {{ $headColors }} }</style>
 @endif
 <title>{{ $headAgency?->name ?? config('app.name', $fallbackTitle ?? 'Teacher VC') }}</title>
 <link rel="icon" href="{{ $headIcon }}">

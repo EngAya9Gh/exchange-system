@@ -18,11 +18,21 @@ class Agency extends Model
     /** Colors offered in «إعدادات الوكالة» (any other color can be picked too); the first is ours */
     public const PRESET_COLORS = ['#dc2626', '#e11d48', '#db2777', '#9333ea', '#4f46e5', '#2563eb', '#0284c7', '#0d9488', '#059669', '#16a34a', '#ca8a04', '#ea580c', '#334155'];
 
-    /** Shades the site uses for the brand color (primary-50 … primary-900): white / black mixed into it */
-    protected const SHADES = [50 => 0.94, 100 => 0.86, 500 => 0.12, 600 => 0.0, 700 => -0.16, 800 => -0.32, 900 => -0.46];
+    /** Shades the site uses for a brand color (primary-50 … primary-950): white (+) / black (−) mixed into it */
+    protected const SHADES = [50 => 0.94, 100 => 0.86, 200 => 0.72, 300 => 0.52, 400 => 0.3, 500 => 0.12, 600 => 0.0, 700 => -0.16, 800 => -0.32, 900 => -0.46, 950 => -0.66];
+
+    /** The second brand tone (accent-*, gradient ends) is the agency's color this much deeper */
+    protected const ACCENT_DEPTH = 0.22;
 
     /** At most this many payment methods per agency */
     public const MAX_PAYMENT_METHODS = 6;
+
+    /** Ready-made payment methods (name + logo); the agent adds only his own account details */
+    public const PAYMENT_PRESETS = [
+        'sham' => ['name' => 'شام كاش', 'logo' => 'sham.jpg'],
+        'uption' => ['name' => 'بنك ايش', 'logo' => 'uption.png'],
+        'twasul' => ['name' => 'تواصل', 'logo' => 'twasul.jpeg'],
+    ];
 
     public function users(): HasMany
     {
@@ -69,9 +79,12 @@ class Agency extends Model
         return url('/a/' . $this->slug);
     }
 
+    /** Served by the agency.logo route (no public/storage link needed); ?v= refreshes browsers after a change */
     public function logoUrl(): ?string
     {
-        return $this->logo_path ? asset($this->logo_path) : null;
+        return $this->logo_path && $this->id
+            ? route('agency.logo', ['agency' => $this->id, 'v' => $this->updated_at?->timestamp])
+            : null;
     }
 
     /** "#AbC" / "abcdef" → "#aabbcc"; null when not a color */
@@ -93,12 +106,43 @@ class Agency extends Model
      */
     public function palette(): array
     {
-        $color = static::normalizeColor($this->color);
-        if (!$color) {
-            return [];
-        }
-        $rgb = array_map('hexdec', str_split(substr($color, 1), 2));
+        $rgb = static::rgbOf($this->color);
 
+        return $rgb ? static::shades($rgb) : [];
+    }
+
+    /** The second brand tone: the agency's color made deeper (empty = ours) */
+    public function accentPalette(): array
+    {
+        $rgb = static::rgbOf($this->color);
+
+        return $rgb ? static::shades(array_map(fn ($c) => $c * (1 - self::ACCENT_DEPTH), $rgb)) : [];
+    }
+
+    /** "--brand-50:…;--accent-50:…" for :root, so every primary-* / accent-* class takes the agency's color */
+    public function cssVariables(): string
+    {
+        $vars = [];
+        foreach (['brand' => $this->palette(), 'accent' => $this->accentPalette()] as $name => $shades) {
+            foreach ($shades as $shade => $rgb) {
+                $vars[] = "--{$name}-{$shade}:{$rgb}";
+            }
+        }
+
+        return implode(';', $vars);
+    }
+
+    /** @return array{0: int, 1: int, 2: int}|null */
+    protected static function rgbOf(?string $color): ?array
+    {
+        $color = static::normalizeColor($color);
+
+        return $color ? array_map('hexdec', str_split(substr($color, 1), 2)) : null;
+    }
+
+    /** @return array<int, string> shade => "r g b" */
+    protected static function shades(array $rgb): array
+    {
         $shades = [];
         foreach (self::SHADES as $shade => $mix) {
             $target = $mix >= 0 ? 255 : 0;
@@ -112,15 +156,27 @@ class Agency extends Model
     /**
      * How the agency's users pay it (shown in «إضافة رصيد» instead of our accounts).
      *
-     * @return array<int, array{name: string, details: string}>
+     * @return array<int, array{name: string, details: string, logo: ?string}>
      */
     public function paymentMethods(): array
     {
         return collect($this->payment_methods ?? [])
-            ->map(fn ($m) => ['name' => trim((string) ($m['name'] ?? '')), 'details' => trim((string) ($m['details'] ?? ''))])
+            ->map(fn ($m) => static::cleanPaymentMethod((array) $m))
             ->filter(fn ($m) => $m['name'] !== '')
             ->take(self::MAX_PAYMENT_METHODS)
             ->values()
             ->all();
+    }
+
+    /** @return array{name: string, details: string, logo: ?string} (a logo only from the ready-made ones) */
+    public static function cleanPaymentMethod(array $method): array
+    {
+        $logo = $method['logo'] ?? null;
+
+        return [
+            'name' => trim((string) ($method['name'] ?? '')),
+            'details' => trim((string) ($method['details'] ?? '')),
+            'logo' => in_array($logo, array_column(self::PAYMENT_PRESETS, 'logo'), true) ? $logo : null,
+        ];
     }
 }

@@ -10,8 +10,8 @@
     style="background-image: radial-gradient(circle at top right, #1e293b 0%, #0f172a 100%);">
 
     <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div class="absolute -top-40 -right-40 w-96 h-96 bg-red-600/20 rounded-full blur-3xl animate-pulse"></div>
-        <div class="absolute top-1/3 -left-20 w-72 h-72 bg-rose-500/10 rounded-full blur-3xl"></div>
+        <div class="absolute -top-40 -right-40 w-96 h-96 bg-primary-600/20 rounded-full blur-3xl animate-pulse"></div>
+        <div class="absolute top-1/3 -left-20 w-72 h-72 bg-accent-500/10 rounded-full blur-3xl"></div>
     </div>
 
     {{-- Header --}}
@@ -35,7 +35,7 @@
     <main class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pb-16">
         {{-- Hero --}}
         <div class="text-center pt-4 pb-8 sm:pb-10">
-            <span class="inline-block py-1.5 px-4 rounded-full bg-red-500/20 text-red-300 text-xs font-bold border border-red-500/30 mb-5" dir="ltr">📶 Tele CARD · eSIM</span>
+            <span class="inline-block py-1.5 px-4 rounded-full bg-primary-500/20 text-primary-300 text-xs font-bold border border-primary-500/30 mb-5" dir="ltr">📶 Tele CARD · eSIM</span>
             <h1 class="text-3xl sm:text-5xl font-black text-white leading-tight mb-4">{{ __('messages.sim_public_title') }}</h1>
             <p class="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed font-medium">{{ __('messages.sim_public_subtitle') }}</p>
         </div>
@@ -62,14 +62,14 @@
                     <ol class="space-y-4">
                         @foreach(['sim_public_step1', 'sim_public_step2', 'sim_public_step3'] as $i => $step)
                             <li class="flex items-start gap-3">
-                                <span class="shrink-0 w-7 h-7 rounded-full bg-red-500 text-white text-sm font-black flex items-center justify-center">{{ $i + 1 }}</span>
+                                <span class="shrink-0 w-7 h-7 rounded-full bg-primary-500 text-white text-sm font-black flex items-center justify-center">{{ $i + 1 }}</span>
                                 <span class="text-sm text-slate-300 leading-relaxed pt-0.5">{{ __("messages.{$step}") }}</span>
                             </li>
                         @endforeach
                     </ol>
                 </div>
 
-                <div class="rounded-[28px] p-6 bg-gradient-to-br from-red-600 to-rose-500 shadow-xl">
+                <div class="rounded-[28px] p-6 bg-gradient-to-br from-primary-600 to-accent-500 shadow-xl">
                     <h2 class="text-lg font-black text-white">{{ __('messages.sim_public_buy_title') }}</h2>
                     <p class="text-sm text-white/85 mt-2 leading-relaxed">{{ __('messages.sim_public_buy_desc') }}</p>
                     <a href="{{ $whatsApp }}" target="_blank" rel="noopener noreferrer"

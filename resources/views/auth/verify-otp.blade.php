@@ -82,7 +82,7 @@
                 </div>
 
                 <div class="mt-6">
-                    <x-primary-button id="otp-submit-btn" class="w-full justify-center py-3.5 bg-gradient-to-r from-primary-600 to-rose-600 hover:from-primary-700 hover:to-rose-700 text-white rounded-xl text-lg font-black shadow-soft transition-transform hover:-translate-y-1">
+                    <x-primary-button id="otp-submit-btn" class="w-full justify-center py-3.5 bg-gradient-to-r from-primary-600 to-accent-600 hover:from-primary-700 hover:to-accent-700 text-white rounded-xl text-lg font-black shadow-soft transition-transform hover:-translate-y-1">
                         {{ __('تأكيد الرمز') }}
                     </x-primary-button>
                 </div>

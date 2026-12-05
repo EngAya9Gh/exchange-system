@@ -179,6 +179,6 @@ class AgencyBrandTest extends TestCase
 
         $this->agency->update(['logo_path' => 'storage/agencies/m.png']);
         $html = view('components.brand-logo', ['agency' => $this->agency->fresh(), 'attributes' => new \Illuminate\View\ComponentAttributeBag(['class' => 'h-10'])])->render();
-        $this->assertStringContainsString('storage/agencies/m.png', $html);
+        $this->assertStringContainsString('/agency-logo/' . $this->agency->id, $html);
     }
 }

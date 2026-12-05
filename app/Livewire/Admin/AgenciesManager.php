@@ -131,7 +131,12 @@ class AgenciesManager extends Component
 
         $data = ['name' => trim($this->name), 'slug' => $this->slug, 'whatsapp' => $this->whatsapp, 'is_active' => $this->isActive];
         if ($this->logo) {
-            $data['logo_path'] = 'storage/' . $this->logo->store('agencies', 'public');
+            $stored = $this->logo->store('agencies', 'public');
+            if (!$stored) {
+                $this->addError('logo', __('messages.agency_logo_upload_failed'));
+                return;
+            }
+            $data['logo_path'] = 'storage/' . $stored;
         }
 
         DB::transaction(function () use ($data, &$owner) {

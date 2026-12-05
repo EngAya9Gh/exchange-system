@@ -63,7 +63,7 @@ class DepositFunds extends Component
 
         $methods = [];
         foreach ($agency->paymentMethods() as $i => $method) {
-            $methods['a' . $i] = ['name' => $method['name'], 'logo' => null, 'details' => $method['details']];
+            $methods['a' . $i] = ['name' => $method['name'], 'logo' => $method['logo'], 'details' => $method['details']];
         }
 
         // The agency set no methods yet: the request still reaches it, and the user talks to it on WhatsApp

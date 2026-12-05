@@ -271,22 +271,34 @@
 
                 {{-- Accounts his users pay him through (shown in their «إضافة رصيد») --}}
                 <div class="rounded-2xl border border-slate-200 p-4">
-                    <div class="flex items-center justify-between gap-3 mb-1">
-                        <span class="text-sm font-black text-slate-800">💳 {{ __('messages.agency_payment_methods') }}</span>
-                        @if(count($paymentMethods) < \App\Models\Agency::MAX_PAYMENT_METHODS)
-                            <button type="button" wire:click="addPaymentMethod" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-black text-primary-700 bg-primary-50 hover:bg-primary-100 transition">＋ {{ __('messages.agency_payment_method_add') }}</button>
-                        @endif
-                    </div>
+                    <div class="text-sm font-black text-slate-800 mb-1">💳 {{ __('messages.agency_payment_methods') }}</div>
                     <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">{{ __('messages.agency_payment_methods_hint') }}</p>
+                    @if(count($paymentMethods) < \App\Models\Agency::MAX_PAYMENT_METHODS)
+                        {{-- Ready-made methods: name and logo filled in, he adds his own account details --}}
+                        <div class="flex flex-wrap gap-2 mb-3">
+                            @foreach(\App\Models\Agency::PAYMENT_PRESETS as $presetKey => $preset)
+                                <button type="button" wire:key="preset-{{ $presetKey }}" wire:click="addPaymentMethod('{{ $presetKey }}')"
+                                    class="inline-flex items-center gap-2 ps-1.5 pe-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:border-primary-300 hover:bg-primary-50 text-xs font-black text-slate-700 transition">
+                                    <img src="{{ asset($preset['logo']) }}" alt="" class="w-7 h-7 rounded-lg object-contain bg-white">
+                                    ＋ {{ $preset['name'] }}
+                                </button>
+                            @endforeach
+                            <button type="button" wire:click="addPaymentMethod" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black text-primary-700 bg-primary-50 hover:bg-primary-100 transition">＋ {{ __('messages.agency_payment_method_other') }}</button>
+                        </div>
+                    @endif
                     <div class="space-y-3">
                         @forelse($paymentMethods as $i => $paymentMethod)
                             <div wire:key="pm-{{ $i }}" class="rounded-xl bg-slate-50 border border-slate-100 p-3 space-y-2">
                                 <div class="flex items-center gap-2">
+                                    @if($paymentMethod['logo'] ?? null)
+                                        <img src="{{ asset($paymentMethod['logo']) }}" alt="" class="shrink-0 w-9 h-9 rounded-lg object-contain bg-white border border-slate-100">
+                                    @endif
                                     <input type="text" wire:model="paymentMethods.{{ $i }}.name" maxlength="60" placeholder="{{ __('messages.agency_payment_method_name') }}" class="{{ $inputClass }} font-bold">
                                     <button type="button" wire:click="removePaymentMethod({{ $i }})" class="shrink-0 w-9 h-9 rounded-lg text-rose-600 bg-white border border-slate-200 hover:bg-rose-50" aria-label="{{ __('messages.agency_payment_method_remove') }}">✕</button>
                                 </div>
                                 <textarea wire:model="paymentMethods.{{ $i }}.details" rows="2" maxlength="300" placeholder="{{ __('messages.agency_payment_method_details') }}" class="{{ $inputClass }}" dir="auto"></textarea>
-                                @error('paymentMethods.' . $i . '.name') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                @error('paymentMethods.' . $i . '.name') <span class="block text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                                @error('paymentMethods.' . $i . '.details') <span class="block text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
                             </div>
                         @empty
                             <div class="text-xs font-bold text-amber-700 bg-amber-50 rounded-xl px-3 py-2.5">{{ __('messages.agency_payment_methods_empty') }}</div>

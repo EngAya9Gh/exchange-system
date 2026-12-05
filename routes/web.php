@@ -20,12 +20,23 @@ Route::get('manifest.webmanifest', function () {
             $type = match (strtolower(pathinfo($logo, PATHINFO_EXTENSION))) {
                 'jpg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'svg' => 'image/svg+xml', default => 'image/png',
             };
-            $manifest['icons'] = [['src' => '/' . ltrim($logo, '/'), 'sizes' => 'any', 'type' => $type, 'purpose' => 'any']];
+            $manifest['icons'] = [['src' => $agency->logoUrl(), 'sizes' => 'any', 'type' => $type, 'purpose' => 'any']];
         }
     }
 
     return response()->json($manifest, 200, ['Content-Type' => 'application/manifest+json'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 })->name('brand.manifest');
+
+// An agency's logo, read from the uploads disk by Laravel itself: works whether or not the server has the
+// public/storage link (it did not, 2026-12-06: /storage/... answered 404 and the logo showed as a broken image).
+Route::get('agency-logo/{agency}', function (\App\Models\Agency $agency) {
+    $path = (string) $agency->logo_path;
+    $relative = \Illuminate\Support\Str::after($path, 'storage/');
+    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+    abort_unless(str_starts_with($path, 'storage/') && !str_contains($relative, '..') && $disk->exists($relative), 404);
+
+    return $disk->response($relative, null, ['Cache-Control' => 'public, max-age=604800']);
+})->whereNumber('agency')->name('agency.logo');
 
 // «وكالة» entry link: remembers the agency for this browser (name, logo and WhatsApp on the guest pages, and the
 // account registered from it), then opens the login page. An unknown or stopped link shows our own brand.

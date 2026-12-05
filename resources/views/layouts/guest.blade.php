@@ -29,11 +29,10 @@
     <body class="font-sans text-slate-900 antialiased bg-[#f8f9fc] min-h-screen" style="font-family: 'Cairo', sans-serif;">
         <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0 relative overflow-hidden bg-slate-50/50">
             
-            <!-- Decorative Glows (Far Back): in the agency's own color when it chose one -->
-            @php $glowColor = \App\Models\Agency::normalizeColor(\App\Support\Brand::agency()?->color); @endphp
+            <!-- Decorative Glows (Far Back): brand tones, so an agency's page glows in its own color -->
             <div class="absolute inset-0 overflow-hidden pointer-events-none -z-20">
-                <div class="absolute top-[0%] left-[-5%] w-[30%] h-[30%] rounded-full {{ $glowColor ? 'opacity-40' : 'bg-gradient-to-br from-red-400 to-rose-300 opacity-70' }} blur-[80px] animate-pulse" style="animation-duration: 10s;{{ $glowColor ? ' background-color: ' . $glowColor . ';' : '' }}"></div>
-                <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full {{ $glowColor ? 'opacity-50' : 'bg-gradient-to-br from-pink-400 to-orange-400 opacity-80' }} blur-[80px]"@if($glowColor) style="background-color: {{ $glowColor }};"@endif></div>
+                <div class="absolute top-[0%] left-[-5%] w-[30%] h-[30%] rounded-full bg-gradient-to-br from-primary-400 to-accent-300 blur-[80px] opacity-70 animate-pulse" style="animation-duration: 10s;"></div>
+                <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-gradient-to-br {{ \App\Support\Brand::agency()?->palette() ? 'from-accent-400 to-primary-300' : 'from-pink-400 to-orange-400' }} blur-[80px] opacity-80"></div>
             </div>
 
             <!-- Full Screen Glass Layer -->

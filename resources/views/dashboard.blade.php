@@ -107,7 +107,7 @@
                 <!-- Decorative abstract elements -->
                 <div class="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none rounded-[24px] z-0">
                     <div class="absolute -left-10 -bottom-10 w-40 h-40 bg-primary-100/50 rounded-full blur-2xl"></div>
-                    <div class="absolute top-10 left-40 w-20 h-20 bg-rose-100/50 rounded-full blur-xl"></div>
+                    <div class="absolute top-10 left-40 w-20 h-20 bg-accent-100/50 rounded-full blur-xl"></div>
                 </div>
             </div>
 

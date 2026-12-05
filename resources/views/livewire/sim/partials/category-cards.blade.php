@@ -6,7 +6,7 @@
 --}}
 @php
     $categoryThemes = [
-        'local' => ['icon' => 'from-red-500 to-rose-700', 'on' => 'border-red-400 bg-red-50/70 ring-4 ring-red-100', 'text' => 'text-red-700', 'sim' => 'physical'],
+        'local' => ['icon' => 'from-primary-500 to-accent-700', 'on' => 'border-primary-400 bg-primary-50/70 ring-4 ring-primary-100', 'text' => 'text-primary-700', 'sim' => 'physical'],
         'local_fast' => ['icon' => 'from-amber-400 to-orange-600', 'on' => 'border-orange-400 bg-orange-50/70 ring-4 ring-orange-100', 'text' => 'text-orange-700', 'sim' => 'fast'],
         'local_esim' => ['icon' => 'from-violet-500 to-purple-700', 'on' => 'border-violet-400 bg-violet-50/70 ring-4 ring-violet-100', 'text' => 'text-violet-700', 'sim' => 'esim'],
         'local_turkcell' => ['icon' => 'from-blue-800 to-slate-900 ring-2 ring-yellow-300', 'on' => 'border-blue-700 bg-yellow-50/70 ring-4 ring-yellow-100', 'text' => 'text-blue-900', 'sim' => 'physical'],

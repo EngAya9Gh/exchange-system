@@ -82,7 +82,7 @@ class MyUsers extends Component
     public string $agencyWhatsapp = '';
     public string $agencyColor = '';
     public $agencyLogo = null;
-    /** @var array<int, array{name: string, details: string}> */
+    /** @var array<int, array{name: string, details: string, logo: ?string}> */
     public array $paymentMethods = [];
 
     public function mount(): void
@@ -372,11 +372,14 @@ class MyUsers extends Component
         $this->agencyLogo = null;
     }
 
-    public function addPaymentMethod(): void
+    /** A ready-made method (شام كاش, بنك ايش, تواصل: name and logo filled in) or an empty one */
+    public function addPaymentMethod(?string $preset = null): void
     {
-        if (count($this->paymentMethods) < Agency::MAX_PAYMENT_METHODS) {
-            $this->paymentMethods[] = ['name' => '', 'details' => ''];
+        if (count($this->paymentMethods) >= Agency::MAX_PAYMENT_METHODS) {
+            return;
         }
+        $ready = Agency::PAYMENT_PRESETS[$preset ?? ''] ?? null;
+        $this->paymentMethods[] = ['name' => $ready['name'] ?? '', 'details' => '', 'logo' => $ready['logo'] ?? null];
     }
 
     public function removePaymentMethod(int $index): void
@@ -392,7 +395,7 @@ class MyUsers extends Component
         $this->agencyWhatsapp = (string) Agency::normalizeWhatsapp($this->agencyWhatsapp);
         $this->agencyColor = (string) Agency::normalizeColor($this->agencyColor);
         $this->paymentMethods = collect($this->paymentMethods)
-            ->map(fn ($m) => ['name' => trim((string) ($m['name'] ?? '')), 'details' => trim((string) ($m['details'] ?? ''))])
+            ->map(fn ($m) => Agency::cleanPaymentMethod((array) $m))
             ->reject(fn ($m) => $m['name'] === '' && $m['details'] === '')
             ->values()
             ->all();
@@ -404,11 +407,12 @@ class MyUsers extends Component
             'agencyLogo' => ['nullable', 'image', 'max:2048'],
             'paymentMethods' => ['array', 'max:' . Agency::MAX_PAYMENT_METHODS],
             'paymentMethods.*.name' => ['required', 'string', 'max:60'],
-            'paymentMethods.*.details' => ['nullable', 'string', 'max:300'],
+            'paymentMethods.*.details' => ['required', 'string', 'max:300'],
         ], [
             'agencyWhatsapp.required' => __('messages.agency_whatsapp_invalid'),
             'agencyWhatsapp.regex' => __('messages.agency_whatsapp_invalid'),
             'paymentMethods.*.name.required' => __('messages.agency_method_name_required'),
+            'paymentMethods.*.details.required' => __('messages.agency_method_details_required'),
         ], [
             'agencyName' => __('messages.agency_name'),
             'agencyLogo' => __('messages.agency_logo'),
@@ -421,7 +425,12 @@ class MyUsers extends Component
             'payment_methods' => $this->paymentMethods ?: null,
         ];
         if ($this->agencyLogo) {
-            $data['logo_path'] = 'storage/' . $this->agencyLogo->store('agencies', 'public');
+            $stored = $this->agencyLogo->store('agencies', 'public');
+            if (!$stored) {
+                $this->addError('agencyLogo', __('messages.agency_logo_upload_failed'));
+                return;
+            }
+            $data['logo_path'] = 'storage/' . $stored;
         }
         $agency->update($data);
 

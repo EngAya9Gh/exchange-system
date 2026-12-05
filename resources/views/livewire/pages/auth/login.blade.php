@@ -48,7 +48,7 @@
         </div>
 
         <div class="mt-8">
-            <button type="submit" id="login-btn" class="w-full py-4 bg-gradient-to-r from-primary-600 to-rose-600 hover:from-primary-700 hover:to-rose-700 text-white rounded-xl font-black text-lg shadow-soft transition-transform hover:-translate-y-1 flex justify-center items-center">
+            <button type="submit" id="login-btn" class="w-full py-4 bg-gradient-to-r from-primary-600 to-accent-600 hover:from-primary-700 hover:to-accent-700 text-white rounded-xl font-black text-lg shadow-soft transition-transform hover:-translate-y-1 flex justify-center items-center">
                 <span id="login-text">{{ __('تسجيل الدخول') }}</span>
                 <span id="login-spinner" class="hidden flex items-center">
                     <svg class="animate-spin ml-2 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

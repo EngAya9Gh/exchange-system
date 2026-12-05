@@ -274,7 +274,7 @@ class AgencyPanelTest extends TestCase
             ->assertJsonPath('start_url', '/a/mohammed');
         $this->agency->update(['logo_path' => 'storage/agencies/m.png']);
         \App\Support\Brand::forgetCache(); // a new request in real life
-        $this->get('/manifest.webmanifest?a=mohammed')->assertJsonPath('icons.0.src', '/storage/agencies/m.png');
+        $this->assertStringContainsString('/agency-logo/' . $this->agency->id, $this->get('/manifest.webmanifest?a=mohammed')->json('icons.0.src'));
 
         \App\Support\Brand::forgetCache();
         $ours = $this->get('/manifest.webmanifest')->assertOk()->json();
@@ -411,7 +411,7 @@ class AgencyPanelTest extends TestCase
         $this->assertSame('محمد موبايل', $agency->name);
         $this->assertSame('905557776655', $agency->whatsapp);
         $this->assertSame('#2563eb', $agency->color);
-        $this->assertSame([['name' => 'Ziraat', 'details' => 'TR00 1234']], $agency->paymentMethods());
+        $this->assertSame([['name' => 'Ziraat', 'details' => 'TR00 1234', 'logo' => null]], $agency->paymentMethods());
         $this->assertSame('37 99 235', $agency->palette()[600]);
 
         // His users see his name and color everywhere
@@ -453,4 +453,58 @@ class AgencyPanelTest extends TestCase
         $this->post('/login', ['username' => 'ali.tel', 'password' => 'secret123'])->assertSessionHasNoErrors();
         $this->assertAuthenticatedAs($ali);
     }
+
+    public function test_the_logo_is_served_without_the_storage_link(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $file = \Illuminate\Http\UploadedFile::fake()->image('logo.png', 120, 60);
+
+        Livewire::actingAs($this->owner)->test(MyUsers::class)
+            ->call('setTab', 'settings')
+            ->set('agencyLogo', $file)
+            ->call('saveSettings')
+            ->assertHasNoErrors();
+
+        $agency = $this->agency->fresh();
+        $this->assertStringStartsWith('storage/agencies/', $agency->logo_path);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists(\Illuminate\Support\Str::after($agency->logo_path, 'storage/'));
+
+        $url = $agency->logoUrl();
+        $this->assertStringContainsString('/agency-logo/' . $agency->id . '?v=', $url);
+        $this->get(parse_url($url, PHP_URL_PATH))->assertOk()->assertHeader('Content-Type', 'image/png');
+
+        // Its users see it on every page (tab icon too)
+        $this->actingAs($this->member())->get('/ar/sims')->assertSee('/agency-logo/' . $agency->id, false);
+
+        // A missing file or another path is a plain 404
+        $agency->update(['logo_path' => 'storage/agencies/none.png']);
+        $this->get('/agency-logo/' . $agency->id)->assertNotFound();
+        $agency->update(['logo_path' => 'storage/../.env']);
+        $this->get('/agency-logo/' . $agency->id)->assertNotFound();
+    }
+
+    public function test_ready_made_payment_methods_show_with_their_logo(): void
+    {
+        Livewire::actingAs($this->owner)->test(MyUsers::class)
+            ->call('setTab', 'settings')
+            ->call('addPaymentMethod', 'sham')
+            ->assertSet('paymentMethods.0.name', 'شام كاش')
+            ->assertSet('paymentMethods.0.logo', 'sham.jpg')
+            ->call('saveSettings')
+            ->assertHasErrors(['paymentMethods.0.details'])           // his own account details are needed
+            ->set('paymentMethods.0.details', 'Mohammed · 0991234567')
+            ->set('paymentMethods.0.logo', '../../.env')              // only the ready-made logos are kept
+            ->call('saveSettings')
+            ->assertHasNoErrors();
+        $this->assertSame([['name' => 'شام كاش', 'details' => 'Mohammed · 0991234567', 'logo' => null]], $this->agency->fresh()->paymentMethods());
+
+        Livewire::actingAs($this->owner)->test(MyUsers::class)->call('setTab', 'settings')
+            ->call('removePaymentMethod', 0)->call('addPaymentMethod', 'sham')
+            ->set('paymentMethods.0.details', 'Mohammed · 0991234567')->call('saveSettings')->assertHasNoErrors();
+
+        Livewire::actingAs($this->member())->test(DepositFunds::class)
+            ->assertSee('شام كاش')->assertSee('Mohammed · 0991234567')->assertSee('sham.jpg')
+            ->assertDontSee(__('messages.agency_deposit_contact_method'));
+    }
 }
+

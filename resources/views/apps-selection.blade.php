@@ -4,7 +4,7 @@
         <!-- Decorative Background -->
         <div class="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none z-0">
             <div class="absolute -top-20 -left-20 w-96 h-96 bg-primary-100/50 rounded-full blur-3xl"></div>
-            <div class="absolute bottom-10 right-10 w-80 h-80 bg-rose-100/40 rounded-full blur-3xl"></div>
+            <div class="absolute bottom-10 right-10 w-80 h-80 bg-accent-100/40 rounded-full blur-3xl"></div>
         </div>
 
         <div class="max-w-6xl w-11/12 relative z-10">
@@ -41,7 +41,7 @@
                 <a href="{{ route('sims.dashboard') }}"
                    class="group bg-white rounded-[32px] p-6 sm:p-10 shadow-soft border border-slate-100 transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 flex flex-col items-center text-center md:col-span-2 lg:col-span-1">
 
-                    <div class="w-full h-32 sm:h-40 relative flex items-center justify-center mb-6 overflow-hidden rounded-2xl bg-gradient-to-br from-primary-500 via-rose-500 to-orange-400">
+                    <div class="w-full h-32 sm:h-40 relative flex items-center justify-center mb-6 overflow-hidden rounded-2xl bg-gradient-to-br from-primary-500 via-accent-500 to-orange-400">
                         <div class="absolute -top-8 -left-8 w-32 h-32 rounded-full bg-white/15 blur-xl"></div>
                         <div class="absolute -bottom-10 -right-6 w-36 h-36 rounded-full bg-black/10 blur-xl"></div>
                         <div class="relative flex items-center gap-4 group-hover:scale-105 transition-transform duration-500">
