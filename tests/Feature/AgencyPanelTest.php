@@ -5,6 +5,10 @@ namespace Tests\Feature;
 use App\Livewire\Admin\AgenciesManager;
 use App\Livewire\Admin\DepositRequests;
 use App\Livewire\Agency\MyUsers;
+use App\Livewire\Agency\PriceList;
+use App\Models\AgencyPriceLevel;
+use App\Models\SimOrder;
+use App\Support\AgencyPricing;
 use App\Livewire\Customer\DepositFunds;
 use App\Models\DepositRequest;
 use App\Notifications\AgencyDepositRequestNotification;
@@ -538,5 +542,174 @@ class AgencyPanelTest extends TestCase
         $component->set('name', 'Ali Telekom')->set('whatsapp', '905554443322')->call('save')->assertHasNoErrors();
         $this->assertSame($ali->id, Agency::where('slug', 'ali-telekom')->sole()->owner_user_id);
     }
-}
 
+    /* ───────────── The agent's own prices (owner, 2026-12-05) ───────────── */
+
+    /** The 5 GB package, 270 for everyone and 140 for a wholesale account; the agent is a wholesale account */
+    protected function pricedPackages(): array
+    {
+        $this->owner->forceFill(['is_wholesale' => true])->save();
+        $five = SimPackage::where('supplier_code', 'FİZİKSEL Turkiye_5gb_30gun')->firstOrFail();
+        $five->update(['price' => 270, 'wholesale_price' => 140]);
+        $other = SimPackage::active()->whereKeyNot($five->id)->where('region', 'local')->firstOrFail();
+        $other->update(['wholesale_price' => null]);
+
+        return [$five, $other];
+    }
+
+    public function test_the_agent_sets_his_prices_and_keeps_the_difference(): void
+    {
+        [$five, $other] = $this->pricedPackages();
+        $member = $this->member(['balance' => 1000]);
+
+        // He sees our price and his cost, and types his own
+        Livewire::actingAs($this->owner)->test(PriceList::class, ['agencyId' => $this->agency->id])
+            ->assertSee($five->localized_name)
+            ->set('prices.' . $five->id, '200')
+            ->call('savePrices')
+            ->assertHasNoErrors()
+            ->assertSee(__('messages.agency_prices_saved'));
+
+        // His user sees and pays his price (never ours crossed out); a package he did not price keeps ours
+        $this->assertEquals(200, $five->fresh()->priceFor($member));
+        $this->assertFalse($five->fresh()->isWholesaleFor($member));
+        $this->assertEquals((float) $other->price, $other->fresh()->priceFor($member));
+        $this->actingAs($member)->get('/ar/sims')->assertOk();
+
+        $order = app(SimOrderService::class)->placeOrder($member, $five->id, '5051234567');
+        $this->assertEquals(200, $order->charged_amount);
+        $this->assertEquals(140, $order->agency_cost);
+        $this->assertEquals(60, $order->agency_profit);
+        $this->assertEquals(140, $order->ourPrice());
+        $this->assertEquals(800, $member->fresh()->balance);
+        $this->assertEquals(1060, $this->owner->fresh()->balance); // his difference
+        $this->assertTrue(BalanceTransaction::where('user_id', $this->owner->id)->where('amount', 60)->where('notes', 'like', '%ربح بيع باقة%')->exists());
+
+        // Our group sees our price (what the agent pays us)
+        $message = (string) Http::recorded(fn (Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->last()[0]['message'];
+        $this->assertStringContainsString('*140 ₺*', $message);
+        $this->assertStringNotContainsString('200 ₺', $message);
+
+        // Refunded: the user gets his 200 back, the agent's 60 is taken back
+        app(SimOrderService::class)->reject($order, $this->admin, 'test');
+        $this->assertEquals(1000, $member->fresh()->balance);
+        $this->assertEquals(1000, $this->owner->fresh()->balance);
+
+        // The agent himself still pays us his wholesale price
+        $own = app(SimOrderService::class)->placeOrder($this->owner, $five->id, '5059876543');
+        $this->assertEquals(140, $own->charged_amount);
+        $this->assertNull($own->agency_profit);
+
+        // His panel: the profit on his users' orders
+        app(SimOrderService::class)->placeOrder($member, $five->id, '5051234500');
+        Livewire::actingAs($this->owner)->test(MyUsers::class)->call('setTab', 'orders')
+            ->assertViewHas('profitTotal', 60.0)
+            ->assertSee(__('messages.agency_orders_profit'));
+        $this->actingAs($this->owner)->get('/ar/my-users?tab=prices')->assertOk()->assertSee(__('messages.agency_prices_save'));
+    }
+
+    public function test_each_customer_can_have_his_own_price_category(): void
+    {
+        [$five, $other] = $this->pricedPackages();
+        $regular = $this->member(['balance' => 1000]);
+        $big = $this->member(['name' => 'Big Shop', 'username' => 'big', 'balance' => 1000]);
+
+        $prices = Livewire::actingAs($this->owner)->test(PriceList::class, ['agencyId' => $this->agency->id])
+            ->set('prices.' . $five->id, '200')->set('prices.' . $other->id, '500')->call('savePrices')->assertHasNoErrors()
+            ->set('newLevelName', 'زبون كبير')->call('createLevel')->assertHasNoErrors();
+        $level = AgencyPriceLevel::where('agency_id', $this->agency->id)->where('name', 'زبون كبير')->sole();
+        $prices->assertSet('levelId', $level->id)
+            ->set('prices.' . $five->id, '170')->call('savePrices')->assertHasNoErrors()
+            ->call('toggleMember', $big->id);
+
+        $this->assertSame($level->id, (int) $big->fresh()->agency_price_level_id);
+        $this->assertEquals(200, $five->priceFor($regular->fresh()));
+        $this->assertEquals(170, $five->priceFor($big->fresh()));
+        $this->assertEquals(500, $other->priceFor($big->fresh())); // not priced in his category: the general price
+
+        // The user form puts a user in a category too (only one of this agency's)
+        Livewire::actingAs($this->owner)->test(MyUsers::class)
+            ->call('edit', $regular->id)->set('priceLevelId', (string) $level->id)->call('save')->assertHasNoErrors();
+        $this->assertSame($level->id, (int) $regular->fresh()->agency_price_level_id);
+        $foreign = AgencyPriceLevel::create(['agency_id' => Agency::create(['name' => 'Ali', 'slug' => 'ali', 'whatsapp' => '905554443322'])->id, 'name' => 'X']);
+        Livewire::actingAs($this->owner)->test(MyUsers::class)
+            ->call('edit', $regular->id)->set('priceLevelId', (string) $foreign->id)->call('save');
+        $this->assertNull($regular->fresh()->agency_price_level_id);
+
+        // Deleting the category sends its users back to the general prices
+        $prices->call('selectLevel', $level->id)->call('deleteLevel');
+        $this->assertNull($big->fresh()->agency_price_level_id);
+        $this->assertEquals(200, $five->priceFor($big->fresh()));
+    }
+
+    public function test_a_price_below_his_cost_comes_from_the_agents_balance(): void
+    {
+        [$five] = $this->pricedPackages();
+        $member = $this->member(['balance' => 1000]);
+        Livewire::actingAs($this->owner)->test(PriceList::class, ['agencyId' => $this->agency->id])
+            ->set('prices.' . $five->id, '100')->call('savePrices')->assertHasNoErrors();
+
+        $order = app(SimOrderService::class)->placeOrder($member, $five->id, '5051234567');
+        $this->assertEquals(100, $order->charged_amount);
+        $this->assertEquals(-40, $order->agency_profit);
+        $this->assertEquals(960, $this->owner->fresh()->balance);
+
+        // Refunded: his 40 comes back
+        app(SimOrderService::class)->reject($order, $this->admin, 'test');
+        $this->assertEquals(1000, $this->owner->fresh()->balance);
+
+        // He cannot cover it: refused, nothing charged, the user is told to contact his agency (never our number)
+        $this->owner->forceFill(['balance' => 10])->save();
+        try {
+            app(SimOrderService::class)->placeOrder($member, $five->id, '5051234567');
+            $this->fail('The order should be refused');
+        } catch (\App\Exceptions\SimOrderException $e) {
+            $this->assertStringContainsString('+905551112233', $e->getMessage());
+        }
+        $this->assertEquals(1000, $member->fresh()->balance);
+        $this->assertEquals(10, $this->owner->fresh()->balance);
+    }
+
+    public function test_prices_are_checked_and_quick_filled(): void
+    {
+        [$five] = $this->pricedPackages();
+
+        Livewire::actingAs($this->owner)->test(PriceList::class, ['agencyId' => $this->agency->id])
+            ->set('prices.' . $five->id, 'abc')->call('savePrices')->assertHasErrors('prices.' . $five->id)
+            ->set('prices.' . $five->id, '-5')->call('savePrices')->assertHasErrors('prices.' . $five->id)
+            ->set('fillAmount', '50')->set('fillMode', 'amount')->call('fillFromCost')
+            ->assertSet('prices.' . $five->id, '190') // his cost 140 + 50
+            ->set('fillAmount', '10')->set('fillMode', 'percent')->call('fillFromCost')
+            ->assertSet('prices.' . $five->id, '154')
+            ->call('savePrices')->assertHasNoErrors()
+            ->call('clearPrices')->call('savePrices');
+        $this->assertEquals(270, $five->priceFor($this->member(['balance' => 0]))); // none left: our price
+    }
+
+    public function test_admin_sets_an_agents_prices_and_nobody_else_can(): void
+    {
+        [$five] = $this->pricedPackages();
+
+        Livewire::actingAs($this->admin)->test(AgenciesManager::class)
+            ->call('openPrices', $this->agency->id)
+            ->assertSee(__('messages.agency_prices_admin_title', ['name' => 'محمد للاتصالات']));
+        Livewire::actingAs($this->admin)->test(PriceList::class, ['agencyId' => $this->agency->id])
+            ->set('prices.' . $five->id, '210')->call('savePrices')->assertHasNoErrors();
+        $this->assertEquals(210, $five->priceFor($this->member(['balance' => 0])));
+
+        Livewire::actingAs($this->outsider)->test(PriceList::class, ['agencyId' => $this->agency->id])->assertForbidden();
+    }
+
+    public function test_our_figures_count_what_the_agent_pays_us(): void
+    {
+        [$five] = $this->pricedPackages();
+        $member = $this->member(['balance' => 1000]);
+        Livewire::actingAs($this->owner)->test(PriceList::class, ['agencyId' => $this->agency->id])
+            ->set('prices.' . $five->id, '200')->call('savePrices');
+        $order = app(SimOrderService::class)->placeOrder($member, $five->id, '5051234567');
+        $order->update(['api_cost' => 120]);
+
+        $this->assertEquals(140, $order->fresh()->ourCharged());
+        $this->assertEquals(20, $order->fresh()->profit()); // 140 − 120, not 200 − 120
+    }
+}

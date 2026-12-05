@@ -56,7 +56,8 @@
                         </button>
                     </div>
 
-                    <div class="mt-3 flex justify-end">
+                    <div class="mt-3 flex justify-end gap-2">
+                        <button type="button" wire:click="openPrices({{ $agency->id }})" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 transition">💲 {{ __('messages.agencies_prices') }}</button>
                         <button type="button" wire:click="edit({{ $agency->id }})" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition">{{ __('messages.sim_edit') }}</button>
                     </div>
                 </div>
@@ -215,6 +216,20 @@
                     <button type="submit" wire:loading.attr="disabled" wire:target="save,logo" class="flex-[2] sm:flex-none px-8 py-2.5 rounded-xl text-sm font-black text-white bg-primary-600 hover:bg-primary-700 shadow-sm transition disabled:opacity-60">{{ __('messages.sim_save') }}</button>
                 </div>
             </form>
+        </div>
+    @endif
+    {{-- An agency's prices, set here for an agent who cannot set them himself --}}
+    @if($pricesAgency)
+        <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" wire:key="agency-prices-modal" @keydown.escape.window="$wire.closePrices()">
+            <div class="bg-white w-full sm:max-w-4xl rounded-t-3xl sm:rounded-3xl shadow-xl flex flex-col max-h-[100dvh] sm:max-h-[calc(100dvh-2rem)]">
+                <div class="shrink-0 px-6 pt-6 pb-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                    <h3 class="text-lg font-black text-slate-800">💲 {{ __('messages.agency_prices_admin_title', ['name' => $pricesAgency->name]) }}</h3>
+                    <button type="button" wire:click="closePrices" class="shrink-0 w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-black">✕</button>
+                </div>
+                <div class="flex-1 min-h-0 overflow-y-auto px-6 py-5">
+                    <livewire:agency.price-list :agency-id="$pricesAgency->id" :key="'admin-prices-' . $pricesAgency->id" />
+                </div>
+            </div>
         </div>
     @endif
 </div>

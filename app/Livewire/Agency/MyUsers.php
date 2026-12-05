@@ -4,6 +4,7 @@ namespace App\Livewire\Agency;
 
 use App\Exceptions\AgencyBalanceException;
 use App\Models\Agency;
+use App\Models\AgencyPriceLevel;
 use App\Models\BalanceTransaction;
 use App\Models\DepositRequest;
 use App\Models\SimOrder;
@@ -26,6 +27,7 @@ use Livewire\WithPagination;
  *    balance back) and gives them partner API keys;
  *  - orders: his users' package orders;
  *  - deposits: his users' «إضافة رصيد» requests — approving one moves the amount from his balance to the user's;
+ *  - prices: his own package prices for his users, by category (PriceList); he keeps the difference on each order;
  *  - settings: his agency's name, logo, color, WhatsApp number and the accounts his users pay him through.
  * Two levels only: his users are plain customers of his agency (they see his brand). The admin keeps the main
  * control (agencies screen: link, switching the whole agency off).
@@ -35,7 +37,7 @@ class MyUsers extends Component
     use WithFileUploads;
     use WithPagination;
 
-    public const TABS = ['users', 'orders', 'deposits', 'settings'];
+    public const TABS = ['users', 'orders', 'deposits', 'prices', 'settings'];
 
     #[Url(except: 'users')]
     public string $tab = 'users';
@@ -51,6 +53,8 @@ class MyUsers extends Component
     public string $phone = '';
     public string $password = '';
     public bool $isActive = true;
+    /** His price category ('' = the general prices) */
+    public $priceLevelId = '';
 
     // Balance move
     #[Locked]
@@ -137,6 +141,7 @@ class MyUsers extends Component
         $this->username = (string) $member->username;
         $this->phone = (string) $member->phone;
         $this->isActive = (bool) $member->is_active;
+        $this->priceLevelId = (string) ($member->agency_price_level_id ?? '');
         $this->showForm = true;
     }
 
@@ -174,14 +179,20 @@ class MyUsers extends Component
         if ($this->password !== '') {
             $data['password'] = Hash::make($this->password);
         }
+        // Only one of his own categories (anything else: the general prices)
+        $level = (int) $this->priceLevelId
+            ? AgencyPriceLevel::where('agency_id', $agency->id)->where('is_default', false)->find((int) $this->priceLevelId)
+            : null;
 
         if ($this->editingId) {
-            $this->member($this->editingId)->update($data);
+            $member = $this->member($this->editingId);
+            $member->update($data);
+            $member->forceFill(['agency_price_level_id' => $level?->id])->save();
             session()->flash('agency_users_success', __('messages.agency_user_updated'));
         } else {
             // Always a customer of the agency: no third level, never staff
             $member = User::create($data + ['balance' => 0, 'two_factor_enabled' => false]);
-            $member->forceFill(['agency_id' => $agency->id])->save();
+            $member->forceFill(['agency_id' => $agency->id, 'agency_price_level_id' => $level?->id])->save();
             $member->assignRole('Customer');
             session()->flash('agency_users_success', __('messages.agency_user_created', ['username' => $member->username]));
         }
@@ -464,7 +475,7 @@ class MyUsers extends Component
     protected function resetForm(): void
     {
         $this->resetValidation();
-        $this->reset(['editingId', 'name', 'username', 'phone', 'password', 'isActive']);
+        $this->reset(['editingId', 'name', 'username', 'phone', 'password', 'isActive', 'priceLevelId']);
     }
 
     /** What the owner sees for an order (no supplier names or costs): label + colors */
@@ -500,6 +511,9 @@ class MyUsers extends Component
             'orders' => null,
             'deposits' => null,
             'memberOptions' => collect(),
+            'priceLevels' => AgencyPriceLevel::where('agency_id', $agency->id)->where('is_default', false)->orderBy('name')->get(['id', 'name']),
+            'profitTotal' => 0.0,
+            'profitMonth' => 0.0,
         ];
 
         if ($this->tab === 'users') {
@@ -521,6 +535,10 @@ class MyUsers extends Component
                     ->orWhere('order_number', 'like', "%{$search}%")))
                 ->latest('id')
                 ->paginate(25, pageName: 'ordersPage');
+            // His difference on his users' orders (refunded ones are taken back)
+            $profits = SimOrder::where('agency_owner_id', $owner->id)->where('status', '!=', SimOrder::STATUS_REJECTED);
+            $data['profitTotal'] = (float) (clone $profits)->sum('agency_profit');
+            $data['profitMonth'] = (float) (clone $profits)->where('created_at', '>=', now()->startOfMonth())->sum('agency_profit');
         } elseif ($this->tab === 'deposits') {
             $data['deposits'] = DepositRequest::with('user:id,name,username,balance')
                 ->where('agency_id', $agency->id)

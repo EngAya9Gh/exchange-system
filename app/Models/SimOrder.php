@@ -39,6 +39,10 @@ class SimOrder extends Model
         'price',
         'wholesale',
         'charged_amount',
+        'agency_id',
+        'agency_owner_id',
+        'agency_cost',
+        'agency_profit',
         'phone_number',
         'customer_name',
         'notes',
@@ -60,6 +64,8 @@ class SimOrder extends Model
     protected $casts = [
         'price' => 'decimal:2',
         'charged_amount' => 'decimal:2',
+        'agency_cost' => 'decimal:2',
+        'agency_profit' => 'decimal:2',
         'processed_at' => 'datetime',
         'api_cost' => 'decimal:2',
         'api_checked_at' => 'datetime',
@@ -207,11 +213,23 @@ class SimOrder extends Model
         return $this->api_status !== null;
     }
 
-    /** Sale price minus the supplier's real cost (when the API told us the cost). */
+    /** Our price for this order: for an agency's user, what his agent pays us (the agent keeps the rest) */
+    public function ourPrice(): float
+    {
+        return $this->agency_cost !== null ? (float) $this->agency_cost : (float) $this->price;
+    }
+
+    /** What we were paid for it: the charge, minus the agent's difference on an agency user's order */
+    public function ourCharged(): float
+    {
+        return (float) $this->charged_amount - (float) ($this->agency_profit ?? 0);
+    }
+
+    /** Our sale price minus the supplier's real cost (when the API told us the cost). */
     public function profit(): ?float
     {
         return $this->api_cost !== null && (float) $this->api_cost > 0 && (float) $this->charged_amount > 0
-            ? (float) $this->charged_amount - (float) $this->api_cost
+            ? $this->ourCharged() - (float) $this->api_cost
             : null;
     }
 

@@ -37,6 +37,9 @@ class AgenciesManager extends Component
     public bool $isActive = true;
     public $logo = null;
     public ?string $currentLogo = null;
+    /** The agency whose prices are open («الأسعار»), null = closed */
+    #[\Livewire\Attributes\Locked]
+    public ?int $pricesAgencyId = null;
 
     public function mount(): void
     {
@@ -211,6 +214,18 @@ class AgenciesManager extends Component
         $agency->update(['is_active' => !$agency->is_active]);
     }
 
+    /** The agent's own prices for his users, set here for an agent who cannot set them himself */
+    public function openPrices(int $id): void
+    {
+        $this->authorizeManage();
+        $this->pricesAgencyId = Agency::findOrFail($id)->id;
+    }
+
+    public function closePrices(): void
+    {
+        $this->pricesAgencyId = null;
+    }
+
     public function cancel(): void
     {
         $this->showForm = false;
@@ -244,6 +259,7 @@ class AgenciesManager extends Component
         return view('livewire.admin.agencies-manager', [
             'agencies' => Agency::with('owner')->withCount('users')->withSum('users', 'balance')->orderBy('name')->get(),
             'ownerResults' => $ownerResults,
+            'pricesAgency' => $this->pricesAgencyId ? Agency::find($this->pricesAgencyId) : null,
             'selectedOwner' => $this->showForm && $this->ownerMode === 'existing' && $this->ownerUsername !== ''
                 ? User::where('username', $this->ownerUsername)->first()
                 : null,

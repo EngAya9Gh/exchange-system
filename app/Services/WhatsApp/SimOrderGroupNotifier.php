@@ -126,7 +126,8 @@ class SimOrderGroupNotifier
             '',
             '👤 *' . ($order->user->name ?? '-') . '*',
             '```' . $order->phone_number . '```',
-            '💰 ' . $t('sim_balance_value') . ': *' . SimPackage::formatPrice($order->price) . ' ₺*' . ($order->wholesale ? ' (' . $t('sim_group_wholesale_price') . ')' : ''),
+            // Our price (an agency user's order: what his agent pays us)
+            '💰 ' . $t('sim_balance_value') . ': *' . SimPackage::formatPrice($order->ourPrice()) . ' ₺*' . ($order->wholesale ? ' (' . $t('sim_group_wholesale_price') . ')' : ''),
             '📦 ' . $this->shortPackageName($order),
         ];
 
@@ -163,10 +164,10 @@ class SimOrderGroupNotifier
         }
 
         // The supplier raised its cost above our sale price: we would sell at a loss
-        if ($order->api_cost !== null && (float) $order->api_cost > (float) $order->price) {
+        if ($order->api_cost !== null && (float) $order->api_cost > $order->ourPrice()) {
             $lines[] = '⚠️ ' . __('messages.sim_group_cost_above_price', [
                 'cost' => SimPackage::formatPrice($order->api_cost),
-                'price' => SimPackage::formatPrice($order->price),
+                'price' => SimPackage::formatPrice($order->ourPrice()),
             ], 'ar');
         }
 

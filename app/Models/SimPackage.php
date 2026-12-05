@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\AgencyPricing;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -109,10 +110,24 @@ class SimPackage extends Model
     }
 
     /**
-     * What this buyer pays: a wholesale account («حساب جملة») pays the package's wholesale price when it has one
-     * (never more than the normal price); everyone else, and packages without one, pay the normal price.
+     * What this buyer pays:
+     *  - an agency's user: the price his agent set for him (his category, else the agency's general price) —
+     *    otherwise our price below;
+     *  - a wholesale account («حساب جملة»): the package's wholesale price when it has one (never more than the normal
+     *    price); everyone else, and packages without one: the normal price.
+     * With $fresh the agent's prices are read again (charging an order).
      */
-    public function priceFor(?User $buyer): float
+    public function priceFor(?User $buyer, bool $fresh = false): float
+    {
+        if ($buyer && ($agencyPrice = AgencyPricing::priceFor($this, $buyer, $fresh)) !== null) {
+            return $agencyPrice;
+        }
+
+        return $this->ourPriceFor($buyer);
+    }
+
+    /** Our price for this account (wholesale or normal), whatever an agent set: what an agent pays us */
+    public function ourPriceFor(?User $buyer): float
     {
         $price = (float) $this->price;
         if (!$buyer?->is_wholesale || $this->wholesale_price === null || (float) $this->wholesale_price <= 0) {
@@ -122,10 +137,14 @@ class SimPackage extends Model
         return min($price, (float) $this->wholesale_price);
     }
 
-    /** True when this buyer gets the wholesale price on this package */
+    /** True when this buyer gets our wholesale price on this package (never shown on an agent's own price) */
     public function isWholesaleFor(?User $buyer): bool
     {
-        return $this->priceFor($buyer) < (float) $this->price;
+        if ($buyer && AgencyPricing::priceFor($this, $buyer) !== null) {
+            return false;
+        }
+
+        return $this->ourPriceFor($buyer) < (float) $this->price;
     }
 
     /**

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Notifications\NewSimOrderNotification;
 use App\Notifications\SimOrderStatusNotification;
 use App\Services\WhatsApp\SimOrderGroupNotifier;
+use App\Support\AgencyPricing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -57,13 +58,17 @@ class SimOrderService
                 throw new SimOrderException(__('messages.sim_supplier_choice_unavailable'), 'supplier_unavailable');
             }
 
-            // Lock the user row so two simultaneous orders can't both pass the balance check
-            $buyer = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            // Lock the user row so two simultaneous orders can't both pass the balance check; an agency's user's
+            // agent too (he is paid the difference), always lower id first like every other balance move
+            $locked = User::whereKey(array_filter([$user->id, AgencyPricing::agentIdFor($user)]))
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $buyer = $locked[$user->id] ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(User::class, [$user->id]);
             if (!$buyer->isAvailable()) {
                 throw new SimOrderException($buyer->unavailableMessage(), 'account_unavailable');
             }
             $isExempt = $this->isExemptFromCharge($buyer);
-            $price = $package->priceFor($buyer); // «حساب جملة»: the package's wholesale price
+            // An agency's user: his agent's price; «حساب جملة»: the package's wholesale price
+            $price = $package->priceFor($buyer, fresh: true);
 
             if (!$isExempt) {
                 $availableCredit = $buyer->has_unlimited_balance
@@ -72,6 +77,20 @@ class SimOrderService
 
                 if ($price > $availableCredit) {
                     throw new SimOrderException(__('messages.sim_insufficient_balance'), 'insufficient_balance');
+                }
+            }
+
+            // The agent pays us his own price for the package and keeps the difference (below his cost: he covers it)
+            $agent = null;
+            $agencyCost = $agencyProfit = null;
+            if (!$isExempt && ($agentId = AgencyPricing::agentIdFor($buyer))) {
+                $agent = $locked[$agentId] ?? User::whereKey($agentId)->lockForUpdate()->firstOrFail();
+                $agencyCost = $package->ourPriceFor($agent);
+                $agencyProfit = round($price - $agencyCost, 2);
+                $agentCredit = $agent->has_unlimited_balance ? PHP_FLOAT_MAX : (float) $agent->balance + (float) $agent->balance_limit;
+                if ($agencyProfit < 0 && -$agencyProfit > $agentCredit) {
+                    $agency = $buyer->agency;
+                    throw new SimOrderException(__('messages.sim_agency_cannot_cover', ['agency' => $agency->name, 'phone' => '+' . $agency->whatsapp]), 'agency_balance_low');
                 }
             }
 
@@ -84,8 +103,13 @@ class SimOrderService
                 'sim_type' => $package->sim_type,
                 'network_name' => $package->network_name,
                 'price' => $price,
-                'wholesale' => $package->isWholesaleFor($buyer),
+                // Our side of the sale: for an agency's user, the agent's price with us
+                'wholesale' => $package->isWholesaleFor($agent ?? $buyer),
                 'charged_amount' => $isExempt ? 0 : $price,
+                'agency_id' => $agent ? $buyer->agency_id : null,
+                'agency_owner_id' => $agent?->id,
+                'agency_cost' => $agencyCost,
+                'agency_profit' => $agencyProfit,
                 'phone_number' => $phoneNumber,
                 'customer_name' => $customerName ?: null,
                 'notes' => $notes ?: null,
@@ -108,6 +132,10 @@ class SimOrderService
                     'balance_after' => (float) $buyer->balance,
                     'notes' => 'شراء باقة: ' . $package->name_ar . ' (طلب ' . $order->order_number . ')',
                 ]);
+            }
+
+            if ($agent && $agencyProfit != 0) {
+                $this->moveAgencyDifference($agent, $agencyProfit, $order, $buyer, $package->name_ar, false);
             }
 
             return $order;
@@ -326,7 +354,7 @@ class SimOrderService
                 return true;
             }
             $balance = $api->cachedBalance(60);
-            if ($balance['ok'] && $balance['balance'] >= ($package->listedCost($supplier) ?? (float) $order->price)) {
+            if ($balance['ok'] && $balance['balance'] >= ($package->listedCost($supplier) ?? $order->ourPrice())) {
                 return true;
             }
         }
@@ -470,8 +498,14 @@ class SimOrderService
             ]);
 
             $refund = (float) $locked->charged_amount;
+            $difference = (float) ($locked->agency_profit ?? 0);
+            $agentId = $difference != 0 ? $locked->agency_owner_id : null;
+            // Buyer and agent locked together, lower id first
+            $accounts = User::withTrashed()->whereKey(array_filter([$refund > 0 ? $locked->user_id : null, $agentId]))
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
             if ($refund > 0) {
-                $owner = User::withTrashed()->whereKey($locked->user_id)->lockForUpdate()->firstOrFail();
+                $owner = $accounts[$locked->user_id] ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(User::class, [$locked->user_id]);
                 $balanceBefore = (float) $owner->balance;
                 $owner->balance = $balanceBefore + $refund;
                 $owner->save();
@@ -487,6 +521,11 @@ class SimOrderService
                 ]);
             }
 
+            // The agent's difference on this order goes back too (his profit is taken back, a loss he covered returned)
+            if ($agentId && isset($accounts[$agentId])) {
+                $this->moveAgencyDifference($accounts[$agentId], -$difference, $locked, null, $locked->package_name_ar, true, $admin);
+            }
+
             return $locked;
         });
 
@@ -495,6 +534,38 @@ class SimOrderService
         }
 
         return $order;
+    }
+
+    /**
+     * Adds the agent's difference on an order of his user to his balance (negative: taken from it), with a line on his
+     * statement. $reversal: the order was refunded and the difference goes back.
+     */
+    protected function moveAgencyDifference(User $agent, float $amount, SimOrder $order, ?User $buyer, string $packageName, bool $reversal, ?User $admin = null): void
+    {
+        $before = (float) $agent->balance;
+        $agent->balance = $before + $amount;
+        $agent->save();
+
+        $key = match (true) {
+            $reversal => $amount < 0 ? 'agency_tx_profit_reversed' : 'agency_tx_loss_returned',
+            default => $amount > 0 ? 'agency_tx_profit' : 'agency_tx_loss',
+        };
+
+        BalanceTransaction::create([
+            'user_id' => $agent->id,
+            'admin_id' => $admin?->id ?? auth()->id() ?? $agent->id,
+            'type' => $amount > 0 ? 'deposit' : 'withdrawal',
+            'amount' => $amount,
+            'balance_before' => $before,
+            'balance_after' => (float) $agent->balance,
+            'notes' => __('messages.' . $key, [
+                'package' => $packageName,
+                'name' => $buyer?->name ?? $order->user?->name ?? '-',
+                'order' => $order->order_number,
+                'price' => SimPackage::formatPrice($order->price),
+                'cost' => SimPackage::formatPrice($order->agency_cost),
+            ], 'ar'),
+        ]);
     }
 
     /** Same rule as bill payments: Super Admin orders are not charged to a balance. */

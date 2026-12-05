@@ -141,7 +141,7 @@ class Orders extends Component
 
     /**
      * Figures for the stat cards.
-     *  - sales: what buyers paid for orders that were not refunded
+     *  - sales: what we were paid for orders that were not refunded (an agency user's order: his agent's price)
      *  - profit: paid − supplier cost, only for orders whose cost the supplier gave us (automatic loads)
      *  - refunded: money returned for refused / cancelled orders
      */
@@ -150,16 +150,18 @@ class Orders extends Component
         $rejected = SimOrder::STATUS_REJECTED;
         $open = "'" . implode("','", SimOrder::API_OPEN_STATES) . "'";
         $costed = "status != '{$rejected}' AND api_cost > 0 AND charged_amount > 0";
+        // Ours: an agency user's order brings us what his agent pays (the agent keeps the difference)
+        $ours = '(charged_amount - COALESCE(agency_profit, 0))';
 
         $row = (clone $base)->toBase()->selectRaw("
             COUNT(*) AS total,
             SUM(CASE WHEN status != '{$rejected}' THEN 1 ELSE 0 END) AS done_count,
             SUM(CASE WHEN status = '{$rejected}' THEN 1 ELSE 0 END) AS refunded_count,
             SUM(CASE WHEN status != '{$rejected}' AND api_status IN ({$open}) THEN 1 ELSE 0 END) AS open_count,
-            SUM(CASE WHEN status != '{$rejected}' THEN charged_amount ELSE 0 END) AS sales,
-            SUM(CASE WHEN status = '{$rejected}' THEN charged_amount ELSE 0 END) AS refunded,
+            SUM(CASE WHEN status != '{$rejected}' THEN {$ours} ELSE 0 END) AS sales,
+            SUM(CASE WHEN status = '{$rejected}' THEN {$ours} ELSE 0 END) AS refunded,
             SUM(CASE WHEN {$costed} THEN 1 ELSE 0 END) AS costed_count,
-            SUM(CASE WHEN {$costed} THEN charged_amount ELSE 0 END) AS costed_sales,
+            SUM(CASE WHEN {$costed} THEN {$ours} ELSE 0 END) AS costed_sales,
             SUM(CASE WHEN {$costed} THEN api_cost ELSE 0 END) AS costed_cost
         ")->first();
 
@@ -193,7 +195,7 @@ class Orders extends Component
 
         $rows = (clone $base)->toBase()
             ->where('status', '!=', SimOrder::STATUS_REJECTED)
-            ->selectRaw("sim_package_id, MAX({$nameColumn}) AS name, COUNT(*) AS orders_count, SUM(charged_amount) AS sales")
+            ->selectRaw("sim_package_id, MAX({$nameColumn}) AS name, COUNT(*) AS orders_count, SUM(charged_amount - COALESCE(agency_profit, 0)) AS sales")
             ->groupBy('sim_package_id')
             ->orderByDesc('orders_count')
             ->orderByDesc('sales')

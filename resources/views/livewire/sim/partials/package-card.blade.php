@@ -81,7 +81,8 @@
 
     // What THIS buyer pays: a wholesale account («حساب جملة») sees the wholesale price, the normal one crossed out
     $shownPrice = $package->priceFor(auth()->user());
-    $isWholesalePrice = $shownPrice < (float) $package->price;
+    // (an agency's user sees his agent's price only, never ours crossed out)
+    $isWholesalePrice = $package->isWholesaleFor(auth()->user());
     $pricePerGb = $package->data_gb > 0 ? $shownPrice / $package->data_gb : null;
 
     // «🎁 عرض»: the package stays in its category and its card says so everywhere (strip, frame, price)

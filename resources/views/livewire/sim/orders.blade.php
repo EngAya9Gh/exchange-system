@@ -137,7 +137,15 @@
                             </div>
                         </td>
 
-                        <td class="px-4 py-4 font-black text-slate-800 whitespace-nowrap" dir="ltr">{{ SimPackage::formatPrice($order->price) }} ₺</td>
+                        {{-- The buyer sees what he paid; our team sees our price on an agency user's order (+ the agency's price under it) --}}
+                        <td class="px-4 py-4 font-black text-slate-800 whitespace-nowrap" dir="ltr">
+                            @if($canManage && $order->agency_cost !== null)
+                                {{ SimPackage::formatPrice($order->ourPrice()) }} ₺
+                                <div class="text-[10px] font-bold text-violet-600 mt-0.5" dir="auto">🏷️ {{ __('messages.sim_agency_user_price', ['price' => SimPackage::formatPrice($order->price)]) }}</div>
+                            @else
+                                {{ SimPackage::formatPrice($order->price) }} ₺
+                            @endif
+                        </td>
 
                         <td class="px-4 py-4 text-xs whitespace-nowrap" dir="ltr">
                             {{ $order->created_at->format('Y-m-d H:i') }}

@@ -51,10 +51,11 @@
                 'users' => ['👥', __('messages.agency_tab_users')],
                 'orders' => ['📦', __('messages.agency_tab_orders')],
                 'deposits' => ['💰', __('messages.agency_tab_deposits')],
+                'prices' => ['💲', __('messages.agency_tab_prices')],
                 'settings' => ['🎨', __('messages.agency_tab_settings')],
             ];
         @endphp
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3">
             @foreach($tabs as $key => [$icon, $label])
                 <button type="button" wire:click="setTab('{{ $key }}')" wire:key="tab-{{ $key }}"
                     class="relative flex items-center justify-center gap-2 rounded-2xl border-2 px-3 py-3 text-sm font-black transition {{ $tab === $key ? 'border-primary-500 bg-primary-50 text-primary-700 shadow-sm' : 'border-slate-100 bg-white text-slate-600 hover:border-slate-200' }}">
@@ -84,6 +85,9 @@
                                 <span class="font-black text-slate-800">{{ $member->name }}</span>
                                 @if($member->api_enabled && $member->hasApiToken())
                                     <span class="rounded-full bg-slate-800 text-white px-2 py-0.5 text-[10px] font-black">🔌 API</span>
+                                @endif
+                                @if($member->agency_price_level_id && ($memberLevel = $priceLevels->firstWhere('id', $member->agency_price_level_id)))
+                                    <span class="rounded-full bg-primary-50 border border-primary-100 text-primary-700 px-2 py-0.5 text-[10px] font-black">⭐ {{ $memberLevel->name }}</span>
                                 @endif
                             </div>
                             <div class="text-xs text-slate-500 mt-1 flex flex-wrap gap-x-3 gap-y-1">
@@ -122,6 +126,10 @@
         @if($tab === 'orders')
         {{-- His users' package orders --}}
         <div class="bg-white rounded-[24px] shadow-soft border border-slate-50 p-5 sm:p-7">
+            <div class="mb-5 rounded-2xl bg-emerald-50 border border-emerald-100 px-4 py-3 flex flex-wrap items-baseline justify-between gap-2">
+                <span class="text-sm font-black text-emerald-800">💵 {{ __('messages.agency_profit_total') }}: <span dir="ltr">{{ $money($profitTotal) }} ₺</span></span>
+                <span class="text-xs font-bold text-emerald-700">{{ __('messages.agency_profit_month', ['amount' => $money($profitMonth)]) }}</span>
+            </div>
             <div class="flex flex-col sm:flex-row gap-3 mb-5">
                 <select wire:model.live="ordersUserId" class="{{ $inputClass }} sm:max-w-xs font-bold">
                     <option value="">{{ __('messages.agency_orders_all_users') }}</option>
@@ -146,6 +154,12 @@
                         </div>
                         <div class="shrink-0 flex sm:flex-col items-center sm:items-end justify-between gap-1.5">
                             <span class="font-black text-slate-800" dir="ltr">{{ $money($order->price) }} ₺</span>
+                            @if($order->agency_profit !== null && (float) $order->agency_profit != 0 && $order->status !== \App\Models\SimOrder::STATUS_REJECTED)
+                                <span class="text-[11px] font-black {{ (float) $order->agency_profit > 0 ? 'text-emerald-600' : 'text-rose-600' }}">
+                                    {{ (float) $order->agency_profit > 0 ? __('messages.agency_orders_profit') : __('messages.agency_orders_loss') }}:
+                                    <span dir="ltr">{{ $money(abs((float) $order->agency_profit)) }} ₺</span>
+                                </span>
+                            @endif
                             <span class="text-[11px] font-bold px-2.5 py-1 rounded-full {{ $stateClass }}">{{ $stateLabel }}</span>
                             <span class="text-[11px] text-slate-400" dir="ltr">{{ $order->created_at?->format('Y-m-d H:i') }}</span>
                         </div>
@@ -211,6 +225,13 @@
             @if($deposits && $deposits->hasPages())
                 <div class="mt-5">{{ $deposits->links() }}</div>
             @endif
+        </div>
+        @endif
+
+        @if($tab === 'prices')
+        {{-- His own prices for his users --}}
+        <div class="bg-white rounded-[24px] shadow-soft border border-slate-50 p-5 sm:p-7">
+            <livewire:agency.price-list :agency-id="$agency->id" :key="'agency-prices-' . $agency->id" />
         </div>
         @endif
 
@@ -383,6 +404,15 @@
                         <input type="text" dir="ltr" wire:model="password" autocomplete="new-password" placeholder="{{ $editingId ? __('messages.agency_password_keep') : '' }}" class="{{ $inputClass }} font-mono">
                         <p class="text-[11px] text-slate-400 mt-1">{{ __('messages.agency_password_hint') }}</p>
                         @error('password') <span class="text-rose-500 text-xs font-bold">{{ $message }}</span> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1.5">💲 {{ __('messages.agency_user_price_level') }}</label>
+                        <select wire:model="priceLevelId" class="{{ $inputClass }} font-bold">
+                            <option value="">🌐 {{ __('messages.agency_prices_general') }}</option>
+                            @foreach($priceLevels as $priceLevel)
+                                <option value="{{ $priceLevel->id }}">⭐ {{ $priceLevel->name }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <p class="text-[11px] font-bold text-slate-500 bg-slate-50 rounded-xl px-3 py-2 leading-relaxed">ℹ️ {{ __('messages.agency_user_level_hint') }}</p>
                     <label class="flex items-center gap-3 cursor-pointer select-none rounded-xl border border-slate-200 px-3 py-2.5">
