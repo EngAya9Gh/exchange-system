@@ -15,7 +15,8 @@
                 </h2>
             </div>
             <div class="flex flex-wrap justify-start sm:justify-end items-center gap-2 sm:gap-4 w-full sm:w-auto">
-                <!-- Change System Button -->
+                <!-- Change System Button (an agency's users have the packages system only) -->
+                @unless(auth()->user()->isAgencyMember())
                 <a href="{{ route('apps') }}" class="flex items-center gap-2 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl transition border border-indigo-100">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
                     <span class="text-sm font-bold">
@@ -28,10 +29,15 @@
                         @endif
                     </span>
                 </a>
+                @endunless
 
-                @if(auth()->user()->ownedAgency)
-                    <a href="{{ route('agency.users') }}" class="flex items-center gap-2 px-3 py-2 bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 rounded-xl transition border border-fuchsia-100">
-                        <span>👥</span><span class="text-sm font-bold">{{ __('messages.agency_my_users') }}</span>
+                @if($ownedAgency = auth()->user()->ownedAgency)
+                    @php $agencyPending = \App\Models\DepositRequest::where('agency_id', $ownedAgency->id)->where('status', 'pending')->count(); @endphp
+                    <a href="{{ route('agency.users', $agencyPending ? ['tab' => 'deposits'] : []) }}" class="relative flex items-center gap-2 px-3 py-2 bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 rounded-xl transition border border-fuchsia-100">
+                        <span>🏷️</span><span class="text-sm font-bold">{{ __('messages.agency_panel') }}</span>
+                        @if($agencyPending)
+                            <span class="absolute -top-2 -end-2 min-w-[20px] h-5 px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center" title="{{ __('messages.agency_tab_deposits') }}">{{ $agencyPending }}</span>
+                        @endif
                     </a>
                 @endif
 

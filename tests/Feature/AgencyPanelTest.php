@@ -3,7 +3,11 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\AgenciesManager;
+use App\Livewire\Admin\DepositRequests;
 use App\Livewire\Agency\MyUsers;
+use App\Livewire\Customer\DepositFunds;
+use App\Models\DepositRequest;
+use App\Notifications\AgencyDepositRequestNotification;
 use App\Models\Agency;
 use App\Models\BalanceTransaction;
 use App\Models\SimPackage;
@@ -82,10 +86,10 @@ class AgencyPanelTest extends TestCase
 
     public function test_only_an_agency_owner_opens_my_users(): void
     {
-        $this->actingAs($this->owner)->get('/ar/my-users')->assertOk()->assertSee(__('messages.agency_my_users'))->assertSee('محمد للاتصالات');
+        $this->actingAs($this->owner)->get('/ar/my-users')->assertOk()->assertSee(__('messages.agency_panel'))->assertSee('محمد للاتصالات');
         $this->actingAs($this->outsider)->get('/ar/my-users')->assertForbidden();
-        $this->actingAs($this->owner)->get('/ar/apps')->assertOk()->assertSee(__('messages.agency_my_users'));
-        $this->actingAs($this->outsider)->get('/ar/apps')->assertOk()->assertDontSee(__('messages.agency_my_users'));
+        $this->actingAs($this->owner)->get('/ar/apps')->assertOk()->assertSee(__('messages.agency_panel'));
+        $this->actingAs($this->outsider)->get('/ar/apps')->assertOk()->assertDontSee(__('messages.agency_panel'));
     }
 
     public function test_owner_opens_edits_and_switches_his_users(): void
@@ -278,5 +282,175 @@ class AgencyPanelTest extends TestCase
 
         // The pages point at it, with the agency
         $this->actingAs($this->owner)->get('/ar/apps')->assertSee('manifest.webmanifest?a=mohammed', false);
+    }
+
+    /* ── Owner's review (2026-12-06): the agency for the packages system, run by the agent himself ── */
+
+    public function test_agency_users_have_the_packages_system_only(): void
+    {
+        $member = $this->member();
+
+        $this->actingAs($member)->get('/ar/dashboard')->assertRedirect(route('sims.dashboard'));
+        $this->actingAs($member)->get('/ar/apps')->assertRedirect(route('sims.dashboard'));
+        $this->actingAs($member)->get('/ar/invoices')->assertRedirect(route('sims.dashboard'));
+        $this->actingAs($member)->get('/ar/sims')->assertOk()->assertDontSee(__('messages.change_system'));
+
+        // The owner stays our customer: every system, plus his panel
+        $this->actingAs($this->owner)->get('/ar/dashboard')->assertOk();
+        $this->actingAs($this->owner)->get('/ar/apps')->assertOk()->assertSee(__('messages.agency_panel'));
+    }
+
+    public function test_an_agency_users_deposit_request_goes_to_the_agency(): void
+    {
+        $this->agency->update(['payment_methods' => [['name' => 'شام كاش الوكالة', 'details' => 'Mohammed 123']]]);
+        $member = $this->member(['balance' => 0]);
+
+        // He sees the agency's accounts, not ours
+        $deposit = Livewire::actingAs($member)->test(DepositFunds::class)
+            ->assertSee('شام كاش الوكالة')->assertSee('Mohammed 123')
+            ->assertDontSee('ABDULKADER ALABD')
+            ->assertSet('method', 'a0')
+            ->set('amount', 300)
+            ->call('submit')
+            ->assertHasNoErrors();
+        $this->assertStringContainsString('wa.me/905551112233', json_encode($deposit->effects['xjs'] ?? [], JSON_UNESCAPED_SLASHES));
+
+        $request = DepositRequest::sole();
+        $this->assertSame($this->agency->id, $request->agency_id);
+        $this->assertSame('شام كاش الوكالة', $request->method);
+        Notification::assertSentTo($this->owner, AgencyDepositRequestNotification::class);
+
+        // Not in our queue, and we cannot approve it
+        Livewire::actingAs($this->admin)->test(DepositRequests::class)->assertDontSee('Shop A');
+        try {
+            Livewire::actingAs($this->admin)->test(DepositRequests::class)->call('approve', $request->id);
+            $this->fail('An agency request must not be approved by us');
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException) {
+        }
+        $this->assertSame('pending', $request->fresh()->status);
+
+        // The agent approves it: from his balance to the user's, once
+        Livewire::actingAs($this->owner)->test(MyUsers::class)
+            ->call('setTab', 'deposits')
+            ->assertSee('Shop A')->assertSee('300.00')
+            ->call('approveDeposit', $request->id)
+            ->assertSee(__('messages.agency_deposit_approved', ['amount' => '300.00', 'name' => 'Shop A']))
+            ->call('approveDeposit', $request->id)
+            ->assertSee(__('messages.agency_deposit_already_done'));
+
+        $this->assertSame('approved', $request->fresh()->status);
+        $this->assertEquals(300, (float) $member->fresh()->balance);
+        $this->assertEquals(700, (float) $this->owner->fresh()->balance);
+        $this->assertSame(2, BalanceTransaction::where('notes', 'like', '%#' . $request->id . '%')->count());
+    }
+
+    public function test_the_agent_cannot_approve_beyond_his_balance(): void
+    {
+        $member = $this->member();
+        $request = DepositRequest::create(['user_id' => $member->id, 'agency_id' => $this->agency->id, 'amount' => 5000, 'method' => 'x', 'receipt_image' => null, 'status' => 'pending']);
+
+        Livewire::actingAs($this->owner)->test(MyUsers::class)
+            ->call('setTab', 'deposits')
+            ->call('approveDeposit', $request->id)
+            ->assertSee(__('messages.agency_owner_balance_low'));
+        $this->assertSame('pending', $request->fresh()->status);
+        $this->assertEquals(0, (float) $member->fresh()->balance);
+
+        Livewire::actingAs($this->owner)->test(MyUsers::class)->call('rejectDeposit', $request->id);
+        $this->assertSame('rejected', $request->fresh()->status);
+    }
+
+    public function test_the_owner_and_our_customers_still_pay_us(): void
+    {
+        foreach ([$this->owner, $this->outsider] as $customer) {
+            $deposit = Livewire::actingAs($customer)->test(DepositFunds::class)
+                ->assertSee('ABDULKADER ALABD')
+                ->set('amount', 100)->call('submit')->assertHasNoErrors();
+            $this->assertStringContainsString('wa.me/' . \App\Support\Brand::DEFAULT_WHATSAPP, json_encode($deposit->effects['xjs'] ?? [], JSON_UNESCAPED_SLASHES));
+        }
+        $this->assertSame(2, DepositRequest::whereNull('agency_id')->where('method', 'sham')->count());
+        Notification::assertNotSentTo($this->owner, AgencyDepositRequestNotification::class);
+    }
+
+    public function test_the_agent_sees_his_users_orders_only(): void
+    {
+        $member = $this->member(['balance' => 1000]);
+        $package = SimPackage::where('supplier_code', 'FİZİKSEL Turkiye_5gb_30gun')->firstOrFail();
+        $mine = app(SimOrderService::class)->placeOrder($member, $package->id, '5051112233');
+        $other = app(SimOrderService::class)->placeOrder($this->outsider, $package->id, '5059998877');
+
+        Livewire::actingAs($this->owner)->test(MyUsers::class)
+            ->call('showOrders', $member->id)
+            ->assertSet('tab', 'orders')
+            ->assertSee($mine->order_number)
+            ->assertDontSee($other->order_number)
+            ->set('ordersUserId', '')
+            ->assertSee('5051112233')
+            ->assertDontSee('5059998877');
+    }
+
+    public function test_the_agent_sets_his_own_name_logo_color_and_accounts(): void
+    {
+        $member = $this->member();
+
+        Livewire::actingAs($this->owner)->test(MyUsers::class)
+            ->call('setTab', 'settings')
+            ->assertSet('agencyName', 'محمد للاتصالات')
+            ->set('agencyName', 'محمد موبايل')
+            ->set('agencyWhatsapp', '0555 777 66 55')
+            ->set('agencyColor', '#2563EB')
+            ->call('addPaymentMethod')
+            ->set('paymentMethods.0.name', 'Ziraat')
+            ->set('paymentMethods.0.details', 'TR00 1234')
+            ->call('addPaymentMethod')                 // an empty row is dropped
+            ->call('saveSettings')
+            ->assertHasNoErrors()
+            ->assertSee(__('messages.agency_settings_saved'));
+
+        $agency = $this->agency->fresh();
+        $this->assertSame('محمد موبايل', $agency->name);
+        $this->assertSame('905557776655', $agency->whatsapp);
+        $this->assertSame('#2563eb', $agency->color);
+        $this->assertSame([['name' => 'Ziraat', 'details' => 'TR00 1234']], $agency->paymentMethods());
+        $this->assertSame('37 99 235', $agency->palette()[600]);
+
+        // His users see his name and color everywhere
+        $this->actingAs($member)->get('/ar/sims')->assertOk()->assertSee('محمد موبايل')->assertSee('--brand-600:37 99 235', false);
+
+        // A wrong number is refused; the slug stays the admin's
+        Livewire::actingAs($this->owner)->test(MyUsers::class)->call('setTab', 'settings')->set('agencyWhatsapp', '12')->call('saveSettings')->assertHasErrors(['agencyWhatsapp']);
+        $this->assertSame('mohammed', $agency->fresh()->slug);
+    }
+
+    public function test_admin_opens_a_new_account_for_the_agency_owner(): void
+    {
+        Livewire::actingAs($this->admin)->test(AgenciesManager::class)
+            ->call('create')
+            ->assertSet('ownerMode', 'new')
+            ->set('name', 'Ali Telekom')
+            ->set('whatsapp', '905554443322')
+            ->call('save')
+            ->assertHasErrors(['newOwnerName', 'newOwnerUsername', 'newOwnerPassword'])
+            ->set('newOwnerName', 'Ali')
+            ->set('newOwnerUsername', 'mohammed')       // taken
+            ->set('newOwnerPassword', 'secret123')
+            ->call('save')
+            ->assertHasErrors(['newOwnerUsername'])
+            ->set('newOwnerUsername', 'ali.tel')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $agency = Agency::where('slug', 'ali-telekom')->sole();
+        $ali = User::where('username', 'ali.tel')->sole();
+        $this->assertSame($ali->id, $agency->owner_user_id);
+        $this->assertSame($agency->id, $ali->agency_id);
+        $this->assertTrue($ali->hasRole('Customer'));
+        $this->assertFalse($ali->hasAnyRole(['Agent', 'Super Admin']));
+        $this->assertTrue((bool) $ali->is_wholesale);
+        $this->assertFalse($ali->isAgencyMember());
+
+        auth()->guard('web')->logout();
+        $this->post('/login', ['username' => 'ali.tel', 'password' => 'secret123'])->assertSessionHasNoErrors();
+        $this->assertAuthenticatedAs($ali);
     }
 }

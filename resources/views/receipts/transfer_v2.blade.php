@@ -601,7 +601,7 @@
                 <div class="qr-box">
                     <div class="qr-label" style="color: #16a34a;">للتواصل واتساب</div>
                     <a href="https://wa.me/{{ $brandWhatsapp }}" target="_blank" style="text-decoration: none; display: inline-block;">
-                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data={{ urlencode('https://wa.me/{{ $brandWhatsapp }}') }}" class="qr-img" alt="WhatsApp QR">
+                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data={{ urlencode('https://wa.me/' . $brandWhatsapp) }}" class="qr-img" alt="WhatsApp QR">
                     </a>
                 </div>
                 <div class="qr-box">

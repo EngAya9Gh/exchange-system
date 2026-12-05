@@ -62,13 +62,17 @@
                     <h2 class="text-2xl sm:text-3xl font-black text-slate-800">{{ __('messages.sim_packages_system') }}</h2>
                 </a>
 
-                {{-- Agency owner: his own users --}}
-                @if(auth()->user()->ownedAgency)
-                    <a href="{{ route('agency.users') }}"
-                       class="group bg-white rounded-[32px] p-6 sm:p-10 shadow-soft border border-slate-100 transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 flex flex-col items-center text-center md:col-span-2 lg:col-span-3">
-                        <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-fuchsia-500 to-indigo-600 text-white text-4xl flex items-center justify-center shadow-lg mb-5 group-hover:scale-105 transition-transform">👥</div>
-                        <h2 class="text-2xl sm:text-3xl font-black text-slate-800">{{ __('messages.agency_my_users') }}</h2>
-                        <p class="text-sm text-slate-500 mt-2">{{ __('messages.agency_my_users_desc') }}</p>
+                {{-- Agency owner: his agency (users, their orders, deposit requests, brand) --}}
+                @if($ownedAgency = auth()->user()->ownedAgency)
+                    @php $agencyPending = \App\Models\DepositRequest::where('agency_id', $ownedAgency->id)->where('status', 'pending')->count(); @endphp
+                    <a href="{{ route('agency.users', $agencyPending ? ['tab' => 'deposits'] : []) }}"
+                       class="group relative bg-white rounded-[32px] p-6 sm:p-10 shadow-soft border border-slate-100 transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 flex flex-col items-center text-center md:col-span-2 lg:col-span-3">
+                        <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-primary-500 to-primary-800 text-white text-4xl flex items-center justify-center shadow-lg mb-5 group-hover:scale-105 transition-transform">🏷️</div>
+                        <h2 class="text-2xl sm:text-3xl font-black text-slate-800">{{ __('messages.agency_panel') }}</h2>
+                        <p class="text-sm text-slate-500 mt-2">{{ __('messages.agency_panel_desc') }}</p>
+                        @if($agencyPending)
+                            <span class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-rose-50 text-rose-700 px-3 py-1 text-xs font-black">💰 {{ __('messages.agency_pending_deposits', ['count' => $agencyPending]) }}</span>
+                        @endif
                     </a>
                 @endif
             </div>

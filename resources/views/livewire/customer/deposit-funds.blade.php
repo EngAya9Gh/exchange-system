@@ -17,12 +17,20 @@
         <!-- Payment Methods -->
         <div>
             <label class="block text-sm font-bold text-gray-700 mb-4">{{ __('messages.choose_payment_method') }}</label>
+            @if($depositAgency)
+                {{-- An agency's users pay their agency: its own accounts, and the request goes to it --}}
+                <p class="-mt-2 mb-4 text-xs font-bold text-slate-500">{{ __('messages.agency_deposit_methods_of', ['agency' => $depositAgency->name]) }}</p>
+            @endif
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 @foreach($methods as $key => $details)
-                    <div wire:click="$set('method', '{{ $key }}')" class="cursor-pointer border-2 rounded-xl p-4 transition-all flex flex-col items-center gap-3 {{ $method === $key ? 'border-primary-500 bg-primary-50 shadow-md transform scale-[1.02]' : 'border-gray-100 hover:border-gray-200 bg-gray-50' }}">
-                        <img src="{{ asset($details['logo']) }}" alt="{{ $details['name'] }}" class="h-16 object-contain rounded-lg">
-                        <span class="font-bold text-gray-800">{{ $details['name'] }}</span>
-                        <div class="text-xs text-gray-500 text-center whitespace-pre-line">{{ $details['details'] }}</div>
+                    <div wire:key="method-{{ $key }}" wire:click="$set('method', '{{ $key }}')" class="cursor-pointer border-2 rounded-xl p-4 transition-all flex flex-col items-center gap-3 {{ $method === $key ? 'border-primary-500 bg-primary-50 shadow-md transform scale-[1.02]' : 'border-gray-100 hover:border-gray-200 bg-gray-50' }}">
+                        @if($details['logo'])
+                            <img src="{{ asset($details['logo']) }}" alt="{{ $details['name'] }}" class="h-16 object-contain rounded-lg">
+                        @else
+                            <span class="h-16 w-16 rounded-2xl bg-primary-100 text-primary-700 flex items-center justify-center text-3xl">{{ $key === 'agency' ? '💬' : '💳' }}</span>
+                        @endif
+                        <span class="font-bold text-gray-800 text-center">{{ $details['name'] }}</span>
+                        <div class="text-xs text-gray-500 text-center whitespace-pre-line break-all" dir="auto">{{ $details['details'] }}</div>
                         @if($key === 'sham')
                             <img src="{{ asset('sham-qr.png') }}" alt="QR" class="w-24 mt-2 hidden" onerror="this.style.display='none'">
                         @endif

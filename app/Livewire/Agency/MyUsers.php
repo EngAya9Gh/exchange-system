@@ -5,21 +5,41 @@ namespace App\Livewire\Agency;
 use App\Exceptions\AgencyBalanceException;
 use App\Models\Agency;
 use App\Models\BalanceTransaction;
+use App\Models\DepositRequest;
+use App\Models\SimOrder;
 use App\Models\User;
+use App\Notifications\PaymentReceivedNotification;
 use App\Services\AgencyBalanceService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
+use Livewire\WithPagination;
 
 /**
- * «إدارة مستخدميني»: an agency owner (wholesaler) manages his own users — opens accounts, edits them, switches them
- * on and off, tops them up from his own balance (or takes balance back), and gives them partner API keys.
- * Two levels only: his users are plain customers of his agency (they see his name, logo and number).
- * The admin keeps the main control (agencies screen, users screen).
+ * «لوحة الوكالة»: an agency owner (wholesaler) runs his agency himself.
+ *  - users: opens accounts, edits them, switches them on and off, tops them up from his own balance (or takes
+ *    balance back) and gives them partner API keys;
+ *  - orders: his users' package orders;
+ *  - deposits: his users' «إضافة رصيد» requests — approving one moves the amount from his balance to the user's;
+ *  - settings: his agency's name, logo, color, WhatsApp number and the accounts his users pay him through.
+ * Two levels only: his users are plain customers of his agency (they see his brand). The admin keeps the main
+ * control (agencies screen: link, switching the whole agency off).
  */
 class MyUsers extends Component
 {
+    use WithFileUploads;
+    use WithPagination;
+
+    public const TABS = ['users', 'orders', 'deposits', 'settings'];
+
+    #[Url(except: 'users')]
+    public string $tab = 'users';
+
     public string $search = '';
 
     // Account form
@@ -50,9 +70,25 @@ class MyUsers extends Component
     #[Locked]
     public ?int $statementUserId = null;
 
+    // Orders tab ('' = all his users)
+    public $ordersUserId = '';
+    public string $ordersSearch = '';
+
+    // Deposit requests tab
+    public string $depositFilter = 'pending';
+
+    // Settings tab
+    public string $agencyName = '';
+    public string $agencyWhatsapp = '';
+    public string $agencyColor = '';
+    public $agencyLogo = null;
+    /** @var array<int, array{name: string, details: string}> */
+    public array $paymentMethods = [];
+
     public function mount(): void
     {
         $this->agency();
+        $this->loadSettings();
     }
 
     protected function agency(): Agency
@@ -70,6 +106,20 @@ class MyUsers extends Component
 
         return User::where('agency_id', $agency->id)->where('id', '!=', $agency->owner_user_id)->findOrFail($id);
     }
+
+    /** Ids of the owner's users, as a subquery */
+    protected function memberIds(Agency $agency)
+    {
+        return User::select('id')->where('agency_id', $agency->id)->where('id', '!=', $agency->owner_user_id);
+    }
+
+    public function setTab(string $tab): void
+    {
+        $this->tab = in_array($tab, self::TABS, true) ? $tab : 'users';
+        $this->closeModals();
+    }
+
+    /* ───────────── Users ───────────── */
 
     public function create(): void
     {
@@ -129,6 +179,7 @@ class MyUsers extends Component
             $this->member($this->editingId)->update($data);
             session()->flash('agency_users_success', __('messages.agency_user_updated'));
         } else {
+            // Always a customer of the agency: no third level, never staff
             $member = User::create($data + ['balance' => 0, 'two_factor_enabled' => false]);
             $member->forceFill(['agency_id' => $agency->id])->save();
             $member->assignRole('Customer');
@@ -223,6 +274,169 @@ class MyUsers extends Component
         $this->statementUserId = $this->member($id)->id;
     }
 
+    /* ───────────── Orders ───────────── */
+
+    /** «الطلبات» on a user's row: his orders only */
+    public function showOrders(int $id): void
+    {
+        $this->ordersUserId = $this->member($id)->id;
+        $this->ordersSearch = '';
+        $this->tab = 'orders';
+        $this->resetPage('ordersPage');
+    }
+
+    public function updatedOrdersUserId(): void
+    {
+        $this->resetPage('ordersPage');
+    }
+
+    public function updatedOrdersSearch(): void
+    {
+        $this->resetPage('ordersPage');
+    }
+
+    /* ───────────── Deposit requests ───────────── */
+
+    public function updatedDepositFilter(): void
+    {
+        $this->resetPage('depositsPage');
+    }
+
+    /** Approve: the amount moves from the owner's balance to the user's (both statements show it) */
+    public function approveDeposit(int $id): void
+    {
+        $agency = $this->agency();
+        $owner = auth()->user();
+        $approved = null;
+
+        try {
+            DB::transaction(function () use ($agency, $owner, $id, &$approved) {
+                $request = DepositRequest::where('agency_id', $agency->id)->lockForUpdate()->findOrFail($id);
+                if ($request->status !== 'pending') {
+                    throw new AgencyBalanceException(__('messages.agency_deposit_already_done'));
+                }
+
+                app(AgencyBalanceService::class)->transfer(
+                    $owner,
+                    $this->member((int) $request->user_id),
+                    (float) $request->amount,
+                    AgencyBalanceService::TOP_UP,
+                    __('messages.agency_deposit_tx_note', ['id' => $request->id, 'method' => $request->method], 'ar'),
+                );
+                $request->update(['status' => 'approved']);
+                $approved = $request;
+            });
+        } catch (AgencyBalanceException $e) {
+            session()->flash('agency_deposits_error', $e->getMessage());
+            return;
+        } catch (ModelNotFoundException $e) {
+            session()->flash('agency_deposits_error', __('messages.agency_member_not_found'));
+            return;
+        } catch (\Throwable $e) {
+            Log::error('Agency deposit approval failed: ' . $e->getMessage(), ['owner' => $owner->id, 'request' => $id]);
+            session()->flash('agency_deposits_error', __('messages.agency_balance_error'));
+            return;
+        }
+
+        try {
+            $approved->user?->notify(new PaymentReceivedNotification((float) $approved->amount, $approved->method));
+        } catch (\Throwable $e) {
+            Log::warning('Deposit approval notification failed: ' . $e->getMessage(), ['request' => $approved->id]);
+        }
+
+        session()->flash('agency_deposits_success', __('messages.agency_deposit_approved', [
+            'amount' => number_format((float) $approved->amount, 2),
+            'name' => $approved->user?->name,
+        ]));
+    }
+
+    public function rejectDeposit(int $id): void
+    {
+        $agency = $this->agency();
+        $request = DepositRequest::where('agency_id', $agency->id)->findOrFail($id);
+        if ($request->status === 'pending') {
+            $request->update(['status' => 'rejected']);
+            session()->flash('agency_deposits_success', __('messages.agency_deposit_rejected'));
+        }
+    }
+
+    /* ───────────── Settings ───────────── */
+
+    protected function loadSettings(): void
+    {
+        $agency = $this->agency();
+        $this->agencyName = $agency->name;
+        $this->agencyWhatsapp = (string) $agency->whatsapp;
+        $this->agencyColor = (string) Agency::normalizeColor($agency->color);
+        $this->paymentMethods = $agency->paymentMethods();
+        $this->agencyLogo = null;
+    }
+
+    public function addPaymentMethod(): void
+    {
+        if (count($this->paymentMethods) < Agency::MAX_PAYMENT_METHODS) {
+            $this->paymentMethods[] = ['name' => '', 'details' => ''];
+        }
+    }
+
+    public function removePaymentMethod(int $index): void
+    {
+        unset($this->paymentMethods[$index]);
+        $this->paymentMethods = array_values($this->paymentMethods);
+    }
+
+    public function saveSettings(): void
+    {
+        $agency = $this->agency();
+
+        $this->agencyWhatsapp = (string) Agency::normalizeWhatsapp($this->agencyWhatsapp);
+        $this->agencyColor = (string) Agency::normalizeColor($this->agencyColor);
+        $this->paymentMethods = collect($this->paymentMethods)
+            ->map(fn ($m) => ['name' => trim((string) ($m['name'] ?? '')), 'details' => trim((string) ($m['details'] ?? ''))])
+            ->reject(fn ($m) => $m['name'] === '' && $m['details'] === '')
+            ->values()
+            ->all();
+
+        $this->validate([
+            'agencyName' => ['required', 'string', 'max:100'],
+            'agencyWhatsapp' => ['required', 'regex:/^\d{10,15}$/'],
+            'agencyColor' => ['nullable', 'regex:/^#[0-9a-f]{6}$/'],
+            'agencyLogo' => ['nullable', 'image', 'max:2048'],
+            'paymentMethods' => ['array', 'max:' . Agency::MAX_PAYMENT_METHODS],
+            'paymentMethods.*.name' => ['required', 'string', 'max:60'],
+            'paymentMethods.*.details' => ['nullable', 'string', 'max:300'],
+        ], [
+            'agencyWhatsapp.required' => __('messages.agency_whatsapp_invalid'),
+            'agencyWhatsapp.regex' => __('messages.agency_whatsapp_invalid'),
+            'paymentMethods.*.name.required' => __('messages.agency_method_name_required'),
+        ], [
+            'agencyName' => __('messages.agency_name'),
+            'agencyLogo' => __('messages.agency_logo'),
+        ]);
+
+        $data = [
+            'name' => trim($this->agencyName),
+            'whatsapp' => $this->agencyWhatsapp,
+            'color' => $this->agencyColor !== '' ? $this->agencyColor : null,
+            'payment_methods' => $this->paymentMethods ?: null,
+        ];
+        if ($this->agencyLogo) {
+            $data['logo_path'] = 'storage/' . $this->agencyLogo->store('agencies', 'public');
+        }
+        $agency->update($data);
+
+        $this->loadSettings();
+        session()->flash('agency_settings_success', __('messages.agency_settings_saved'));
+    }
+
+    public function removeLogo(): void
+    {
+        $this->agency()->update(['logo_path' => null]);
+        $this->agencyLogo = null;
+    }
+
+    /* ───────────── Common ───────────── */
+
     public function closeModals(): void
     {
         $this->balanceUserId = null;
@@ -244,35 +458,75 @@ class MyUsers extends Component
         $this->reset(['editingId', 'name', 'username', 'phone', 'password', 'isActive']);
     }
 
+    /** What the owner sees for an order (no supplier names or costs): label + colors */
+    public static function orderState(SimOrder $order): array
+    {
+        return match (true) {
+            $order->status === SimOrder::STATUS_REJECTED => [__('messages.sim_status_rejected'), 'bg-rose-100 text-rose-800'],
+            $order->status === SimOrder::STATUS_PENDING => [__('messages.sim_status_pending'), 'bg-amber-100 text-amber-800'],
+            $order->api_status === SimOrder::API_WAITING_BALANCE => [__('messages.sim_status_waiting'), 'bg-amber-100 text-amber-800'],
+            in_array($order->api_status, SimOrder::API_OPEN_STATES, true) => [__('messages.sim_status_loading'), 'bg-sky-100 text-sky-800'],
+            $order->api_status === SimOrder::API_SUCCESS => [__('messages.sim_status_loaded'), 'bg-emerald-100 text-emerald-800'],
+            default => [__('messages.sim_status_completed'), 'bg-emerald-100 text-emerald-800'],
+        };
+    }
+
     public function render()
     {
         $agency = $this->agency();
+        if (!in_array($this->tab, self::TABS, true)) {
+            $this->tab = 'users';
+        }
         $owner = auth()->user()->fresh();
-        $search = trim($this->search);
-
-        $members = User::where('agency_id', $agency->id)
-            ->where('id', '!=', $agency->owner_user_id)
-            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$search}%")
-                ->orWhere('username', 'like', "%{$search}%")
-                ->orWhere('phone', 'like', "%{$search}%")))
-            ->orderBy('name')
-            ->limit(300)
-            ->get();
-
         $allMembers = User::where('agency_id', $agency->id)->where('id', '!=', $agency->owner_user_id);
+        $pendingDeposits = DepositRequest::where('agency_id', $agency->id)->where('status', 'pending')->count();
 
-        return view('livewire.agency.my-users', [
+        $data = [
             'agency' => $agency,
             'owner' => $owner,
-            'members' => $members,
             'membersCount' => (clone $allMembers)->count(),
             'membersBalance' => (float) (clone $allMembers)->sum('balance'),
-            'balanceMember' => $this->balanceUserId ? $members->firstWhere('id', $this->balanceUserId) ?? $this->member($this->balanceUserId) : null,
-            'apiMember' => $this->apiUserId ? $this->member($this->apiUserId) : null,
-            'statementMember' => $this->statementUserId ? $this->member($this->statementUserId) : null,
-            'statement' => $this->statementUserId
-                ? BalanceTransaction::where('user_id', $this->statementUserId)->latest('id')->limit(100)->get()
-                : collect(),
-        ])->layout('layouts.app');
+            'pendingDeposits' => $pendingDeposits,
+            'members' => collect(),
+            'orders' => null,
+            'deposits' => null,
+            'memberOptions' => collect(),
+        ];
+
+        if ($this->tab === 'users') {
+            $search = trim($this->search);
+            $data['members'] = (clone $allMembers)
+                ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$search}%")
+                    ->orWhere('username', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%")))
+                ->orderBy('name')
+                ->limit(300)
+                ->get();
+        } elseif ($this->tab === 'orders') {
+            $search = trim($this->ordersSearch);
+            $data['memberOptions'] = (clone $allMembers)->orderBy('name')->get(['id', 'name', 'username']);
+            $data['orders'] = SimOrder::with('user:id,name,username')
+                ->whereIn('user_id', $this->memberIds($agency))
+                ->when((int) $this->ordersUserId, fn ($q) => $q->where('user_id', (int) $this->ordersUserId))
+                ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('phone_number', 'like', "%{$search}%")
+                    ->orWhere('order_number', 'like', "%{$search}%")))
+                ->latest('id')
+                ->paginate(25, pageName: 'ordersPage');
+        } elseif ($this->tab === 'deposits') {
+            $data['deposits'] = DepositRequest::with('user:id,name,username,balance')
+                ->where('agency_id', $agency->id)
+                ->when($this->depositFilter !== 'all', fn ($q) => $q->where('status', $this->depositFilter))
+                ->latest('id')
+                ->paginate(25, pageName: 'depositsPage');
+        }
+
+        $data['balanceMember'] = $this->balanceUserId ? $this->member($this->balanceUserId) : null;
+        $data['apiMember'] = $this->apiUserId ? $this->member($this->apiUserId) : null;
+        $data['statementMember'] = $this->statementUserId ? $this->member($this->statementUserId) : null;
+        $data['statement'] = $this->statementUserId
+            ? BalanceTransaction::where('user_id', $this->statementUserId)->latest('id')->limit(100)->get()
+            : collect();
+
+        return view('livewire.agency.my-users', $data)->layout('layouts.app');
     }
 }

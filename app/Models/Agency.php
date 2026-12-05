@@ -11,9 +11,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Agency extends Model
 {
-    protected $fillable = ['name', 'slug', 'owner_user_id', 'whatsapp', 'logo_path', 'is_active'];
+    protected $fillable = ['name', 'slug', 'owner_user_id', 'whatsapp', 'logo_path', 'color', 'payment_methods', 'is_active'];
 
-    protected $casts = ['is_active' => 'boolean'];
+    protected $casts = ['is_active' => 'boolean', 'payment_methods' => 'array'];
+
+    /** Colors offered in «إعدادات الوكالة» (any other color can be picked too); the first is ours */
+    public const PRESET_COLORS = ['#dc2626', '#e11d48', '#db2777', '#9333ea', '#4f46e5', '#2563eb', '#0284c7', '#0d9488', '#059669', '#16a34a', '#ca8a04', '#ea580c', '#334155'];
+
+    /** Shades the site uses for the brand color (primary-50 … primary-900): white / black mixed into it */
+    protected const SHADES = [50 => 0.94, 100 => 0.86, 500 => 0.12, 600 => 0.0, 700 => -0.16, 800 => -0.32, 900 => -0.46];
+
+    /** At most this many payment methods per agency */
+    public const MAX_PAYMENT_METHODS = 6;
 
     public function users(): HasMany
     {
@@ -63,5 +72,55 @@ class Agency extends Model
     public function logoUrl(): ?string
     {
         return $this->logo_path ? asset($this->logo_path) : null;
+    }
+
+    /** "#AbC" / "abcdef" → "#aabbcc"; null when not a color */
+    public static function normalizeColor(?string $color): ?string
+    {
+        $hex = strtolower(ltrim(trim((string) $color), '#'));
+        if (preg_match('/^[0-9a-f]{3}$/', $hex)) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+
+        return preg_match('/^[0-9a-f]{6}$/', $hex) ? '#' . $hex : null;
+    }
+
+    /**
+     * The agency's color as the site's brand shades, "r g b" each (for rgb(var(--brand-600) / alpha)).
+     * Empty when the agency keeps our colors.
+     *
+     * @return array<int, string>
+     */
+    public function palette(): array
+    {
+        $color = static::normalizeColor($this->color);
+        if (!$color) {
+            return [];
+        }
+        $rgb = array_map('hexdec', str_split(substr($color, 1), 2));
+
+        $shades = [];
+        foreach (self::SHADES as $shade => $mix) {
+            $target = $mix >= 0 ? 255 : 0;
+            $weight = abs($mix);
+            $shades[$shade] = implode(' ', array_map(fn ($c) => (int) round($c + ($target - $c) * $weight), $rgb));
+        }
+
+        return $shades;
+    }
+
+    /**
+     * How the agency's users pay it (shown in «إضافة رصيد» instead of our accounts).
+     *
+     * @return array<int, array{name: string, details: string}>
+     */
+    public function paymentMethods(): array
+    {
+        return collect($this->payment_methods ?? [])
+            ->map(fn ($m) => ['name' => trim((string) ($m['name'] ?? '')), 'details' => trim((string) ($m['details'] ?? ''))])
+            ->filter(fn ($m) => $m['name'] !== '')
+            ->take(self::MAX_PAYMENT_METHODS)
+            ->values()
+            ->all();
     }
 }

@@ -15,14 +15,16 @@ export default {
                 sans: ['Cairo', 'Figtree', ...defaultTheme.fontFamily.sans],
             },
             colors: {
+                // Brand color: ours (Vodafone red) by default; an agency's own color replaces it for its users
+                // (--brand-* set in partials/brand-head from the agency's color)
                 primary: {
-                    50: '#fef2f2',
-                    100: '#fee2e2',
-                    500: '#ef4444', 
-                    600: '#dc2626', // Vodafone Red
-                    700: '#b91c1c',
-                    800: '#991b1b',
-                    900: '#7f1d1d',
+                    50: 'rgb(var(--brand-50, 254 242 242) / <alpha-value>)',
+                    100: 'rgb(var(--brand-100, 254 226 226) / <alpha-value>)',
+                    500: 'rgb(var(--brand-500, 239 68 68) / <alpha-value>)',
+                    600: 'rgb(var(--brand-600, 220 38 38) / <alpha-value>)', // Vodafone Red
+                    700: 'rgb(var(--brand-700, 185 28 28) / <alpha-value>)',
+                    800: 'rgb(var(--brand-800, 153 27 27) / <alpha-value>)',
+                    900: 'rgb(var(--brand-900, 127 29 29) / <alpha-value>)',
                 },
                 secondary: {
                     500: '#f59e0b',

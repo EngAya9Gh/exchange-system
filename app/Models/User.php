@@ -238,4 +238,13 @@ class User extends Authenticatable
     {
         return $this->belongsTo(Agency::class);
     }
+
+    /**
+     * A user opened by an agency (its second level): uses the packages module only, pays the agency for balance
+     * and its deposit requests go to the agency. The agency owner himself is not one: he stays our customer.
+     */
+    public function isAgencyMember(): bool
+    {
+        return $this->agency_id && $this->agency && (int) $this->agency->owner_user_id !== (int) $this->id;
+    }
 }

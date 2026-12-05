@@ -58,6 +58,12 @@ class NotificationDropdown extends Component
             if ($transferId && auth()->user()->role === 'admin') {
                 $this->dispatch('open-transfer-receipt', id: $transferId);
             }
+
+            // A notification that points to its page (e.g. an agency user's deposit request → «لوحة الوكالة»)
+            $url = $notification->data['url'] ?? null;
+            if (is_string($url) && str_starts_with($url, url('/'))) {
+                return $this->redirect($url);
+            }
         }
         $this->loadNotifications();
     }

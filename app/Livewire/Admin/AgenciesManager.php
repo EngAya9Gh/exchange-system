@@ -4,6 +4,8 @@ namespace App\Livewire\Admin;
 
 use App\Models\Agency;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -21,8 +23,15 @@ class AgenciesManager extends Component
     public string $name = '';
     public string $slug = '';
     public string $whatsapp = '';
-    // Username of the wholesaler who owns it and manages its users ('' = no owner yet)
+    // The wholesaler who owns it and manages its users: an existing account (by username, '' = none yet) …
+    public string $ownerMode = 'existing';
     public string $ownerUsername = '';
+    // … or a new account opened right here
+    public string $newOwnerName = '';
+    public string $newOwnerUsername = '';
+    public string $newOwnerPhone = '';
+    public string $newOwnerPassword = '';
+    public bool $newOwnerWholesale = true;
     public bool $isActive = true;
     public $logo = null;
     public ?string $currentLogo = null;
@@ -42,6 +51,7 @@ class AgenciesManager extends Component
     {
         $this->authorizeManage();
         $this->resetForm();
+        $this->ownerMode = 'new'; // a new agency usually comes with a new account for its owner
         $this->showForm = true;
     }
 
@@ -55,6 +65,7 @@ class AgenciesManager extends Component
         $this->slug = $agency->slug;
         $this->whatsapp = (string) $agency->whatsapp;
         $this->ownerUsername = (string) $agency->owner?->username;
+        $this->ownerMode = 'existing';
         $this->isActive = $agency->is_active;
         $this->currentLogo = $agency->logoUrl();
         $this->showForm = true;
@@ -81,34 +92,69 @@ class AgenciesManager extends Component
             'whatsapp.regex' => __('messages.agency_whatsapp_invalid'),
         ]);
 
-        // The owner: an existing customer account, not owning or belonging to another agency (two levels only)
+        // The owner: a new customer account opened here, or an existing one not owning / belonging to another
+        // agency (two levels only)
         $owner = null;
-        $this->ownerUsername = trim($this->ownerUsername);
-        if ($this->ownerUsername !== '') {
-            $owner = User::where('username', $this->ownerUsername)->first();
-            $problem = match (true) {
-                !$owner => 'messages.agency_owner_not_found',
-                $owner->hasAnyRole(['Super Admin', 'Agent']) => 'messages.agency_owner_is_staff',
-                $owner->ownedAgency && $owner->ownedAgency->id !== $this->editingId => 'messages.agency_owner_has_agency',
-                $owner->agency_id && $owner->agency_id !== $this->editingId => 'messages.agency_owner_in_other_agency',
-                default => null,
-            };
-            if ($problem) {
-                $this->addError('ownerUsername', __($problem));
-                return;
+        if ($this->ownerMode === 'new') {
+            $this->newOwnerUsername = trim($this->newOwnerUsername);
+            $this->newOwnerPhone = preg_replace('/[\s\-()]+/', '', trim($this->newOwnerPhone));
+            $this->validate([
+                'newOwnerName' => ['required', 'string', 'max:255'],
+                'newOwnerUsername' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9_.\-]+$/', 'unique:users,username'],
+                'newOwnerPhone' => ['nullable', 'string', 'max:20', 'unique:users,phone'],
+                'newOwnerPassword' => ['required', 'string', 'min:8'],
+            ], [
+                'newOwnerUsername.regex' => __('messages.agency_username_format'),
+            ], [
+                'newOwnerName' => __('messages.agency_user_name'),
+                'newOwnerUsername' => __('messages.agency_user_username'),
+                'newOwnerPhone' => __('messages.agency_user_phone'),
+                'newOwnerPassword' => __('messages.agency_user_password'),
+            ]);
+        } else {
+            $this->ownerUsername = trim($this->ownerUsername);
+            if ($this->ownerUsername !== '') {
+                $owner = User::where('username', $this->ownerUsername)->first();
+                $problem = match (true) {
+                    !$owner => 'messages.agency_owner_not_found',
+                    $owner->hasAnyRole(['Super Admin', 'Agent']) => 'messages.agency_owner_is_staff',
+                    $owner->ownedAgency && $owner->ownedAgency->id !== $this->editingId => 'messages.agency_owner_has_agency',
+                    $owner->agency_id && $owner->agency_id !== $this->editingId => 'messages.agency_owner_in_other_agency',
+                    default => null,
+                };
+                if ($problem) {
+                    $this->addError('ownerUsername', __($problem));
+                    return;
+                }
             }
         }
 
-        $data = ['name' => trim($this->name), 'slug' => $this->slug, 'whatsapp' => $this->whatsapp, 'is_active' => $this->isActive, 'owner_user_id' => $owner?->id];
+        $data = ['name' => trim($this->name), 'slug' => $this->slug, 'whatsapp' => $this->whatsapp, 'is_active' => $this->isActive];
         if ($this->logo) {
             $data['logo_path'] = 'storage/' . $this->logo->store('agencies', 'public');
         }
 
-        $agency = Agency::updateOrCreate(['id' => $this->editingId], $data);
-        // The owner sees his own brand too
-        if ($owner && $owner->agency_id !== $agency->id) {
-            $owner->forceFill(['agency_id' => $agency->id])->save();
-        }
+        DB::transaction(function () use ($data, &$owner) {
+            if ($this->ownerMode === 'new') {
+                // A customer account like any other (never staff), marked wholesale if chosen
+                $owner = User::create([
+                    'name' => trim($this->newOwnerName),
+                    'username' => $this->newOwnerUsername,
+                    'phone' => $this->newOwnerPhone !== '' ? $this->newOwnerPhone : null,
+                    'password' => Hash::make($this->newOwnerPassword),
+                    'balance' => 0,
+                    'two_factor_enabled' => false,
+                ]);
+                $owner->forceFill(['is_wholesale' => $this->newOwnerWholesale])->save();
+                $owner->assignRole('Customer');
+            }
+
+            $agency = Agency::updateOrCreate(['id' => $this->editingId], $data + ['owner_user_id' => $owner?->id]);
+            // The owner sees his own brand too
+            if ($owner && $owner->agency_id !== $agency->id) {
+                $owner->forceFill(['agency_id' => $agency->id])->save();
+            }
+        });
 
         $this->showForm = false;
         $this->resetForm();
@@ -125,7 +171,7 @@ class AgenciesManager extends Component
         $this->logo = null;
     }
 
-    /** Stopped: its link and brand are off (its users see our brand again); nothing is deleted. */
+    /** Disabled: the owner and his users cannot log in or order (they are shown the agency's number); nothing is deleted. */
     public function toggleActive(int $id): void
     {
         $this->authorizeManage();
@@ -142,7 +188,7 @@ class AgenciesManager extends Component
     protected function resetForm(): void
     {
         $this->resetValidation();
-        $this->reset(['editingId', 'name', 'slug', 'whatsapp', 'ownerUsername', 'isActive', 'logo', 'currentLogo']);
+        $this->reset(['editingId', 'name', 'slug', 'whatsapp', 'ownerMode', 'ownerUsername', 'newOwnerName', 'newOwnerUsername', 'newOwnerPhone', 'newOwnerPassword', 'newOwnerWholesale', 'isActive', 'logo', 'currentLogo']);
     }
 
     public function render()

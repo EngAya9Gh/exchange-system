@@ -13,6 +13,9 @@ Route::get('manifest.webmanifest', function () {
         $manifest['short_name'] = \Illuminate\Support\Str::limit($agency->name, 24, '');
         $manifest['description'] = $agency->name;
         $manifest['start_url'] = '/a/' . $agency->slug; // opens with the agency's brand
+        if ($color = \App\Models\Agency::normalizeColor($agency->color)) {
+            $manifest['theme_color'] = $color;
+        }
         if ($logo = $agency->logo_path) {
             $type = match (strtolower(pathinfo($logo, PATHINFO_EXTENSION))) {
                 'jpg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'svg' => 'image/svg+xml', default => 'image/png',
@@ -58,13 +61,21 @@ Route::group([
     Route::get('egp', \App\Livewire\Public\ExchangeRates::class)->name('egp.public');
 
     Route::middleware(['auth', 'verified'])->group(function () {
-        // App Selection Route
-        Route::view('apps', 'apps-selection')->name('apps');
+        // App Selection Route. An agency's users have the packages system only («الوكالة للرصيد»): straight to it.
+        Route::get('apps', function () {
+            if (auth()->user()->isAgencyMember()) {
+                return redirect()->route('sims.dashboard');
+            }
+            return view('apps-selection');
+        })->name('apps');
         
-        // Invoices System Route (accessible to all authenticated users as requested)
+        // Invoices System Route (accessible to all authenticated users as requested; not to an agency's users)
         Route::get('invoices', function () {
             if (auth()->user()->hasAnyRole(['Super Admin', 'Agent'])) {
                 return redirect()->route('admin.dashboard');
+            }
+            if (auth()->user()->isAgencyMember()) {
+                return redirect()->route('sims.dashboard');
             }
             return view('dashboard', ['systemContext' => 'invoices']);
         })->name('invoices.dashboard');
@@ -82,6 +93,10 @@ Route::group([
         
         // Customer routes
         Route::get('dashboard', function () {
+            // An agency's users have the packages system only (also where login lands them)
+            if (auth()->user()->isAgencyMember()) {
+                return redirect()->route('sims.dashboard');
+            }
             return view('dashboard', ['systemContext' => 'transfers']);
         })->name('dashboard');
         Route::view('profile', 'profile')->name('profile');

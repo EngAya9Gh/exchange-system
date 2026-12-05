@@ -18,9 +18,15 @@ class DepositRequests extends Component
         $this->resetPage();
     }
 
+    /** Requests of an agency's users belong to that agency (it approves them from its own balance), never to us */
+    protected function ours()
+    {
+        return DepositRequest::whereNull('agency_id');
+    }
+
     public function approve($id)
     {
-        $request = DepositRequest::findOrFail($id);
+        $request = $this->ours()->findOrFail($id);
         
         if ($request->status === 'pending') {
             DB::transaction(function () use ($request) {
@@ -38,7 +44,7 @@ class DepositRequests extends Component
 
     public function reject($id)
     {
-        $request = DepositRequest::findOrFail($id);
+        $request = $this->ours()->findOrFail($id);
         
         if ($request->status === 'pending') {
             $request->status = 'rejected';
@@ -50,7 +56,7 @@ class DepositRequests extends Component
 
     public function render()
     {
-        $requests = DepositRequest::with('user')
+        $requests = $this->ours()->with('user')
             ->when($this->statusFilter !== 'all', function($q) {
                 $q->where('status', $this->statusFilter);
             })

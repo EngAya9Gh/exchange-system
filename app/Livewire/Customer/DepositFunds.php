@@ -2,16 +2,27 @@
 
 namespace App\Livewire\Customer;
 
-use Livewire\Component;
-use Livewire\WithFileUploads;
+use App\Models\Agency;
 use App\Models\DepositRequest;
+use App\Notifications\AgencyDepositRequestNotification;
+use App\Support\Brand;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
+use Livewire\Component;
 
+/**
+ * «إضافة رصيد»: the customer says how much he sent and through which account, then sends the receipt on WhatsApp.
+ *  - our customers (an agency owner too) pay our accounts and the request comes to us;
+ *  - an agency's users pay their agency: its own payment methods and WhatsApp, and the request goes to the agency,
+ *    which approves it from «لوحة الوكالة» (the amount moves from the agent's balance to the user's).
+ */
 class DepositFunds extends Component
 {
     public $amount;
     public $method = 'sham';
-    
-    public $methods = [
+
+    /** Our accounts */
+    public const OUR_METHODS = [
         'sham' => [
             'name' => 'شام كاش',
             'logo' => 'sham.jpg',
@@ -29,37 +40,85 @@ class DepositFunds extends Component
         ],
     ];
 
+    public function mount(): void
+    {
+        $this->method = (string) array_key_first($this->methods());
+    }
+
+    /** The agency this user pays (an agency's users only; its owner pays us like any customer) */
+    protected function depositAgency(): ?Agency
+    {
+        $user = auth()->user();
+
+        return $user?->isAgencyMember() ? $user->agency : null;
+    }
+
+    /** @return array<string, array{name: string, logo: ?string, details: string}> */
+    protected function methods(): array
+    {
+        $agency = $this->depositAgency();
+        if (!$agency) {
+            return self::OUR_METHODS;
+        }
+
+        $methods = [];
+        foreach ($agency->paymentMethods() as $i => $method) {
+            $methods['a' . $i] = ['name' => $method['name'], 'logo' => null, 'details' => $method['details']];
+        }
+
+        // The agency set no methods yet: the request still reaches it, and the user talks to it on WhatsApp
+        return $methods ?: ['agency' => ['name' => __('messages.agency_deposit_contact_method'), 'logo' => null, 'details' => '+' . $agency->whatsapp]];
+    }
+
     public function submit()
     {
+        $methods = $this->methods();
         $this->validate([
             'amount' => 'required|numeric|min:1',
-            'method' => 'required|in:sham,twasul,uption',
+            'method' => ['required', Rule::in(array_keys($methods))],
         ], [
             'amount.required' => 'الرجاء إدخال المبلغ المحول.',
             'amount.min' => 'المبلغ يجب أن يكون أكبر من الصفر.',
         ]);
 
+        $agency = $this->depositAgency();
+        $methodName = $methods[$this->method]['name'];
+
         $req = DepositRequest::create([
             'user_id' => auth()->id(),
+            'agency_id' => $agency?->id,
+            // Our methods keep their key (sham/uption/twasul); an agency's method is kept by its name
             'amount' => $this->amount,
-            'method' => $this->method,
+            'method' => $agency ? $methodName : $this->method,
             'receipt_image' => null,
             'status' => 'pending',
         ]);
 
-        $methodName = $this->methods[$this->method]['name'];
+        if ($agency?->owner) {
+            try {
+                $agency->owner->notify(new AgencyDepositRequestNotification($req));
+            } catch (\Throwable $e) {
+                Log::warning('Agency deposit notification failed: ' . $e->getMessage(), ['request' => $req->id]);
+            }
+        }
+
         $text = "مرحباً، لقد قمت بتقديم طلب شحن برقم #{$req->id}\nالمبلغ: {$this->amount} TRY\nعبر: {$methodName}\nمرفق لكم صورة الإشعار البنكي:";
-        $url = 'https://wa.me/' . \App\Support\Brand::whatsapp() . '?text=' . urlencode($text);
+        // The receipt goes to whoever receives the money: the agency, or us (an agency owner pays us)
+        $whatsapp = $agency ? Brand::whatsapp($agency, false) : Brand::DEFAULT_WHATSAPP;
+        $url = 'https://wa.me/' . $whatsapp . '?text=' . urlencode($text);
 
         $this->reset(['amount']);
-        $this->method = 'sham';
+        $this->method = (string) array_key_first($methods);
 
         session()->flash('success_message', 'تم استلام طلبك بنجاح! سيتم فتح واتساب الآن لإرسال صورة الإشعار...');
-        $this->js("window.open('{$url}', '_blank')");
+        $this->js('window.open(' . json_encode($url, JSON_UNESCAPED_SLASHES) . ", '_blank')");
     }
 
     public function render()
     {
-        return view('livewire.customer.deposit-funds');
+        return view('livewire.customer.deposit-funds', [
+            'methods' => $this->methods(),
+            'depositAgency' => $this->depositAgency(),
+        ]);
     }
 }

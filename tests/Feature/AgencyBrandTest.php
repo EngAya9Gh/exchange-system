@@ -130,6 +130,7 @@ class AgencyBrandTest extends TestCase
             ->assertSee('/a/mohammed')
             ->assertSee(__('messages.agency_users_count', ['count' => 1]))
             ->call('create')
+            ->set('ownerMode', 'existing') // no owner yet
             ->set('name', 'Ali Telekom')
             ->set('whatsapp', '0555 444 33 22')
             ->call('save')
@@ -140,7 +141,7 @@ class AgencyBrandTest extends TestCase
 
         // A taken link is refused; a typed link word is cleaned
         Livewire::actingAs($this->admin)->test(AgenciesManager::class)
-            ->call('create')->set('name', 'أحمد')->set('whatsapp', '12')->call('save')
+            ->call('create')->set('ownerMode', 'existing')->set('name', 'أحمد')->set('whatsapp', '12')->call('save')
             ->assertHasErrors(['whatsapp'])
             ->set('whatsapp', '905554443322')
             ->set('slug', 'mohammed')->call('save')
