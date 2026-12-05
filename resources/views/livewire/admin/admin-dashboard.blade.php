@@ -91,6 +91,14 @@
                     </svg>
                     {{ __('messages.system_settings_menu') }}
                 </button>
+                <button wire:click="$set('activeTab', 'agencies')"
+                    class="w-full flex items-center px-4 py-3.5 rounded-2xl transition-all {{ $activeTab === 'agencies' ? 'bg-primary-50 text-primary-600 font-bold' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 font-semibold' }}">
+                    <svg class="w-5 h-5 ml-4 {{ $activeTab === 'agencies' ? 'text-primary-600' : 'text-slate-400' }}"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5a1.99 1.99 0 011.414.586l7 7a2 2 0 010 2.828l-5 5a2 2 0 01-2.828 0l-7-7A1.99 1.99 0 013 10V5a2 2 0 012-2z"></path>
+                    </svg>
+                    {{ __('messages.agencies_title') }}
+                </button>
                 <button wire:click="$set('activeTab', 'role_settings')"
                     class="w-full flex items-center px-4 py-3.5 rounded-2xl transition-all {{ $activeTab === 'role_settings' ? 'bg-primary-50 text-primary-600 font-bold' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 font-semibold' }}">
                     <svg class="w-5 h-5 ml-4 {{ $activeTab === 'role_settings' ? 'text-primary-600' : 'text-slate-400' }}"
@@ -312,6 +320,7 @@
                         class="text-primary-600 ml-2">{{ __('messages.exchange_rates') }}</span> @endif
                         @if($activeTab === 'users') <span
                         class="text-primary-600 ml-2">{{ __('messages.system_settings') }}</span> @endif
+                        @if($activeTab === 'agencies') <span class="text-primary-600 ml-2">{{ __('messages.agencies_title') }}</span> @endif
                         @if($activeTab === 'role_settings') <span class="text-primary-600 ml-2">{{ __('messages.roles_and_permissions') }}</span> @endif
                         @if($activeTab === 'commissions') <span
                         class="text-primary-600 ml-2">{{ __('messages.commissions') }}</span> @endif
@@ -1408,6 +1417,13 @@
         <!-- TAB 5: User Management ({{ __('messages.manage_label') }}{{ __('messages.users_title') }}) -->
         @if ($activeTab === 'users')
             <livewire:admin.user-management />
+        @endif
+
+        {{-- «الوكالات»: wholesalers' own name, logo, WhatsApp and link --}}
+        @if ($activeTab === 'agencies')
+            @can('manage_users')
+                <livewire:admin.agencies-manager />
+            @endcan
         @endif
 
         <!-- TAB 6: Commission Management ({{ __('messages.commission_settings') }}) -->

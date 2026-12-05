@@ -5,6 +5,36 @@ use App\Models\Transfer;
 
 Route::redirect('/', '/login');
 
+// Installed-app details (PWA): the agency's name and logo for its users (?a=slug), ours otherwise
+Route::get('manifest.webmanifest', function () {
+    $manifest = json_decode((string) file_get_contents(public_path('manifest.json')), true) ?: [];
+    if ($agency = \App\Support\Brand::agency()) {
+        $manifest['name'] = $agency->name;
+        $manifest['short_name'] = \Illuminate\Support\Str::limit($agency->name, 24, '');
+        $manifest['description'] = $agency->name;
+        $manifest['start_url'] = '/a/' . $agency->slug; // opens with the agency's brand
+        if ($logo = $agency->logo_path) {
+            $type = match (strtolower(pathinfo($logo, PATHINFO_EXTENSION))) {
+                'jpg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'svg' => 'image/svg+xml', default => 'image/png',
+            };
+            $manifest['icons'] = [['src' => '/' . ltrim($logo, '/'), 'sizes' => 'any', 'type' => $type, 'purpose' => 'any']];
+        }
+    }
+
+    return response()->json($manifest, 200, ['Content-Type' => 'application/manifest+json'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+})->name('brand.manifest');
+
+// «وكالة» entry link: remembers the agency for this browser (name, logo and WhatsApp on the guest pages, and the
+// account registered from it), then opens the login page. An unknown or stopped link shows our own brand.
+Route::get('a/{slug}', function (string $slug) {
+    $agency = \App\Models\Agency::where('slug', $slug)->first();
+    $cookie = $agency
+        ? cookie(\App\Support\Brand::COOKIE, $agency->slug, 60 * 24 * 365)
+        : cookie()->forget(\App\Support\Brand::COOKIE);
+
+    return redirect('/login')->withCookie($cookie);
+})->name('agency.enter');
+
 Route::group([
     'prefix' => \Mcamara\LaravelLocalization\Facades\LaravelLocalization::setLocale(),
     'middleware' => ['localeSessionRedirect', 'localizationRedirect', 'localeViewPath']
@@ -56,6 +86,8 @@ Route::group([
         })->name('dashboard');
         Route::view('profile', 'profile')->name('profile');
         Route::get('my-payments', \App\Livewire\Customer\CustomerPayments::class)->name('customer.payments');
+        // «إدارة مستخدميني»: an agency owner manages his own users (403 for everyone else)
+        Route::get('my-users', \App\Livewire\Agency\MyUsers::class)->name('agency.users');
 
         // Admin routes
         Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {

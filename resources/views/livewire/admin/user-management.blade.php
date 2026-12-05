@@ -103,6 +103,9 @@
                             @if($user->api_enabled && $user->hasApiToken())
                                 <span class="inline-flex items-center rounded-full bg-slate-800 text-white px-2 py-0.5 text-[10px] font-black align-middle" title="{{ __('messages.api_section_title') }}">🔌 API</span>
                             @endif
+                            @if($user->agency_id && ($userAgency = $agencies->firstWhere('id', $user->agency_id)))
+                                <span class="inline-flex items-center gap-1 rounded-full bg-fuchsia-50 text-fuchsia-700 px-2 py-0.5 text-[10px] font-black align-middle" title="{{ __('messages.agency_label') }}">{{ $userAgency->owner_user_id === $user->id ? '👑' : '🏷️' }} {{ $userAgency->name }}</span>
+                            @endif
                             <div class="mt-1">
                                 <button type="button" wire:click="toggleWholesale({{ $user->id }})" aria-pressed="{{ $user->is_wholesale ? 'true' : 'false' }}"
                                     title="{{ $user->is_wholesale ? __('messages.wholesale_turn_off') : __('messages.wholesale_turn_on') }}"
@@ -266,6 +269,18 @@
                                 <span class="block text-[11px] text-slate-500 mt-0.5 leading-relaxed">{{ __('messages.wholesale_hint') }}</span>
                             </span>
                         </label>
+
+                        {{-- «وكالة»: the account sees that wholesaler's name, logo and WhatsApp instead of ours --}}
+                        <div wire:key="field-agency" class="mt-2 bg-fuchsia-50/60 p-3 rounded-lg border border-fuchsia-100">
+                            <x-input-label for="agency_id" value="🏷️ {{ __('messages.agency_label') }}" />
+                            <select id="agency_id" wire:model="agency_id" class="mt-1 block w-full rounded-md border-gray-300 focus:border-primary-500 focus:ring-primary-500 shadow-sm text-sm font-bold">
+                                <option value="">{{ __('messages.agency_none') }}</option>
+                                @foreach($agencies as $agencyOption)
+                                    <option value="{{ $agencyOption->id }}">{{ $agencyOption->name }}{{ $agencyOption->is_active ? '' : ' (' . __('messages.agency_stopped') . ')' }}</option>
+                                @endforeach
+                            </select>
+                            <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">{{ __('messages.agency_user_hint') }}</p>
+                        </div>
 
                         {{-- Partner API: other systems order SIM packages with this account's balance --}}
                         @if($editingUser)

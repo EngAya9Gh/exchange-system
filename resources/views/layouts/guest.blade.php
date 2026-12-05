@@ -6,13 +6,8 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'نظام الحوالات') }}</title>
-        <link rel="icon" type="image/png" href="{{ asset('logo.png?v=2') }}">
-
-        <!-- PWA Meta Tags -->
-        <link rel="manifest" href="{{ asset('manifest.json') }}">
-        <meta name="theme-color" content="#f8f9fc">
-        <link rel="apple-touch-icon" href="{{ asset('logo.png') }}">
+        {{-- Title, icon and installed app: the agency's brand for its users, ours otherwise --}}
+        @include('partials.brand-head', ['fallbackTitle' => 'نظام الحوالات'])
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -55,7 +50,7 @@
                 </div>
                 @endauth
                 <a href="{{ url('/ar/rates') }}">
-                    <img src="{{ asset('logo.png?v=2') }}" alt="Teacher VC" class="h-28 object-contain drop-shadow-md hover:scale-105 transition-transform duration-300 cursor-pointer">
+                    <x-brand-logo class="h-28 drop-shadow-md hover:scale-105 transition-transform duration-300 cursor-pointer" />
                 </a>
             </div>
 

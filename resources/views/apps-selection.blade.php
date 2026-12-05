@@ -10,7 +10,7 @@
         <div class="max-w-6xl w-11/12 relative z-10">
             
             <div class="text-center mb-10">
-                <h1 class="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight mb-2">{{ __('messages.welcome_to') ?? 'أهلاً بك في' }} {{ config('app.name', 'نظام الصرافة') }}</h1>
+                <h1 class="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight mb-2">{{ __('messages.welcome_to') ?? 'أهلاً بك في' }} {{ \App\Support\Brand::agency()?->name ?? config('app.name', 'نظام الصرافة') }}</h1>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-10">
@@ -62,6 +62,15 @@
                     <h2 class="text-2xl sm:text-3xl font-black text-slate-800">{{ __('messages.sim_packages_system') }}</h2>
                 </a>
 
+                {{-- Agency owner: his own users --}}
+                @if(auth()->user()->ownedAgency)
+                    <a href="{{ route('agency.users') }}"
+                       class="group bg-white rounded-[32px] p-6 sm:p-10 shadow-soft border border-slate-100 transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 flex flex-col items-center text-center md:col-span-2 lg:col-span-3">
+                        <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-fuchsia-500 to-indigo-600 text-white text-4xl flex items-center justify-center shadow-lg mb-5 group-hover:scale-105 transition-transform">👥</div>
+                        <h2 class="text-2xl sm:text-3xl font-black text-slate-800">{{ __('messages.agency_my_users') }}</h2>
+                        <p class="text-sm text-slate-500 mt-2">{{ __('messages.agency_my_users_desc') }}</p>
+                    </a>
+                @endif
             </div>
 
         </div>

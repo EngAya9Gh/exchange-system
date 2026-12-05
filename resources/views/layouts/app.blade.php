@@ -5,13 +5,8 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', __('messages.transfer_system')) }}</title>
-        <link rel="icon" type="image/png" href="{{ asset('logo.png?v=2') }}">
-
-        <!-- PWA Meta Tags -->
-        <link rel="manifest" href="{{ asset('manifest.json') }}">
-        <meta name="theme-color" content="#f8f9fc">
-        <link rel="apple-touch-icon" href="{{ asset('logo.png') }}">
+        {{-- Title, icon and installed app: the agency's brand for its users, ours otherwise --}}
+        @include('partials.brand-head', ['fallbackTitle' => __('messages.transfer_system')])
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.googleapis.com">

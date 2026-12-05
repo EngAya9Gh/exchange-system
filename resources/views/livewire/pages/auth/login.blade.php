@@ -3,7 +3,7 @@
         <h2 class="text-2xl font-black text-slate-800">
             {{ __('تسجيل الدخول') }}
         </h2>
-        <p class="text-sm text-slate-500 mt-2">مرحباً بك مجدداً في نظام Teacher VC</p>
+        <p class="text-sm text-slate-500 mt-2">مرحباً بك مجدداً في نظام {{ \App\Support\Brand::agency()?->name ?? 'Teacher VC' }}</p>
     </div>
 
     <!-- Session Status -->
@@ -62,7 +62,7 @@
     </form>
 
     {{-- Public SIM balance check (no login needed) --}}
-    <a href="{{ route('sims.balance') }}"
+    <a href="{{ route('sims.balance', \App\Support\Brand::agency() ? ['a' => \App\Support\Brand::agency()->slug] : []) }}"
         class="mt-6 flex items-center justify-between gap-3 p-4 rounded-2xl bg-primary-50 hover:bg-primary-100 border border-primary-100 transition group">
         <span class="flex items-center gap-3">
             <span class="w-10 h-10 shrink-0 rounded-xl bg-white text-primary-600 flex items-center justify-center shadow-sm">

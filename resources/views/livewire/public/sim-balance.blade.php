@@ -1,7 +1,7 @@
 @php
     $isRtl = app()->getLocale() === 'ar';
     $queryUrl = config('services.sim.balance_check_url');
-    $whatsApp = 'https://wa.me/' . preg_replace('/\D+/', '', (string) config('services.sim.support_whatsapp'))
+    $whatsApp = 'https://wa.me/' . (\App\Support\Brand::agency() ? \App\Support\Brand::whatsapp() : preg_replace('/\D+/', '', (string) config('services.sim.support_whatsapp')))
         . '?text=' . rawurlencode(__('messages.sim_public_whatsapp_text'));
     $languages = ['ar' => 'العربية', 'tr' => 'Türkçe'];
 @endphp
@@ -17,7 +17,7 @@
     {{-- Header --}}
     <nav class="relative z-10 px-4 sm:px-6 py-5 flex justify-between items-center gap-3 max-w-6xl mx-auto">
         <a href="{{ route('sims.balance') }}" class="shrink-0">
-            <img src="{{ asset('logo.png?v=2') }}" alt="Teacher VC" class="h-14 sm:h-20 object-contain drop-shadow-xl brightness-200">
+            <x-brand-logo class="h-14 sm:h-20 drop-shadow-xl {{ \App\Support\Brand::agency() ? '' : 'brightness-200' }}" :dark="true" />
         </a>
         <div class="flex items-center gap-2 sm:gap-3">
             <div class="flex bg-white/10 border border-white/15 rounded-xl p-1">

@@ -23,6 +23,11 @@ class AuthenticatePartnerApi
             return self::error('unauthorized', 'Missing or invalid API key.', 401);
         }
 
+        // A disabled agency's users (and its owner) are refused until it is enabled again
+        if (!$user->isAvailable()) {
+            return self::error('account_unavailable', 'This account is not available at the moment.', 403);
+        }
+
         if (!$user->apiIpAllowed($request->ip())) {
             return self::error('ip_not_allowed', 'This IP address is not allowed for this API key: ' . $request->ip(), 403);
         }

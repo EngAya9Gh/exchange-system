@@ -49,7 +49,7 @@ class DepositFunds extends Component
 
         $methodName = $this->methods[$this->method]['name'];
         $text = "مرحباً، لقد قمت بتقديم طلب شحن برقم #{$req->id}\nالمبلغ: {$this->amount} TRY\nعبر: {$methodName}\nمرفق لكم صورة الإشعار البنكي:";
-        $url = 'https://wa.me/905392065497?text=' . urlencode($text);
+        $url = 'https://wa.me/' . \App\Support\Brand::whatsapp() . '?text=' . urlencode($text);
 
         $this->reset(['amount']);
         $this->method = 'sham';

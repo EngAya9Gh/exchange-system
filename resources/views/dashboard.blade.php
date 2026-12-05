@@ -3,7 +3,7 @@
     <div class="bg-white shadow-sm border-b border-gray-100 py-4 px-6 mb-6">
         <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-center w-full gap-4 sm:gap-0" dir="{{ app()->getLocale() == 'ar' ? 'rtl' : 'ltr' }}">
             <div class="flex items-center gap-4">
-                <img src="{{ asset('logo.png?v=2') }}" alt="Logo" class="h-10 object-contain">
+                <x-brand-logo class="h-10" />
                 <h2 class="font-black text-xl sm:text-2xl text-slate-800 leading-tight">
                     @if($systemContext === 'invoices')
                         {{ __('messages.bill_payments_system') ?? 'بوابة نظام الفواتير' }}
@@ -28,6 +28,12 @@
                         @endif
                     </span>
                 </a>
+
+                @if(auth()->user()->ownedAgency)
+                    <a href="{{ route('agency.users') }}" class="flex items-center gap-2 px-3 py-2 bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 rounded-xl transition border border-fuchsia-100">
+                        <span>👥</span><span class="text-sm font-bold">{{ __('messages.agency_my_users') }}</span>
+                    </a>
+                @endif
 
                 <!-- Language Switcher -->
                 <div class="relative z-50" x-data="{ openLang: false }" @click.away="openLang = false">

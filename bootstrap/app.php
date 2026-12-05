@@ -33,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\AutoLogoutOnIdle::class,
             \App\Http\Middleware\EnsureTwoFactorVerified::class,
+            \App\Http\Middleware\EnsureAccountAvailable::class,
         ]);
 
         $middleware->alias([

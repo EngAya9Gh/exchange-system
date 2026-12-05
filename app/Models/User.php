@@ -43,6 +43,7 @@ class User extends Authenticatable
         // Special Vodafone Cash rate (see customVodafoneRate*)
         'custom_vodafone_rate',
         'is_wholesale',
+        'agency_id',
         'custom_vodafone_rate_base',
         'custom_vodafone_rate_reviewed_at',
         // Partner API (the key itself is set only through issueApiToken())
@@ -208,5 +209,33 @@ class User extends Authenticatable
     public function activityLogs(): HasMany
     {
         return $this->hasMany(ActivityLog::class);
+    }
+
+    /** The agency this account owns (a wholesaler managing his own users), if any */
+    public function ownedAgency(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Agency::class, 'owner_user_id');
+    }
+
+    /**
+     * Can use the site and the API: an active account whose agency (if any) is enabled.
+     * A disabled agency blocks its owner and all its users until the admin enables it again.
+     */
+    public function isAvailable(): bool
+    {
+        // is_active defaults to true in the database (a freshly created model may not carry it yet)
+        return (bool) ($this->is_active ?? true) && (!$this->agency_id || (bool) ($this->agency?->is_active ?? true));
+    }
+
+    /** What a blocked account is told: contact its agency, or us — never «موقوف» */
+    public function unavailableMessage(): string
+    {
+        return $this->agency ? $this->agency->unavailableMessage() : __('messages.account_unavailable');
+    }
+
+    /** «وكالة»: the wholesaler brand this account sees instead of ours (null = ours) */
+    public function agency(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Agency::class);
     }
 }

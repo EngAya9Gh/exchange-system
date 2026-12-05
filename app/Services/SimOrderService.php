@@ -59,6 +59,9 @@ class SimOrderService
 
             // Lock the user row so two simultaneous orders can't both pass the balance check
             $buyer = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            if (!$buyer->isAvailable()) {
+                throw new SimOrderException($buyer->unavailableMessage(), 'account_unavailable');
+            }
             $isExempt = $this->isExemptFromCharge($buyer);
             $price = $package->priceFor($buyer); // «حساب جملة»: the package's wholesale price
 

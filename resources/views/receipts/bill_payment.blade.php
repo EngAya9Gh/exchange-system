@@ -132,7 +132,14 @@
 
     <div class="pos-receipt" id="receipt">
         <div class="text-center">
-            <img src="{{ asset('logo.png?v=2') }}" alt="Logo" class="logo-img" onerror="this.style.display='none'">
+            @php $brandAgency = \App\Support\Brand::of($bill->user ?? null); @endphp
+            @if($brandAgency && $brandAgency->logoUrl())
+                <img src="{{ $brandAgency->logoUrl() }}" alt="{{ $brandAgency->name }}" class="logo-img">
+            @elseif($brandAgency)
+                <span style="font-size: 20px; font-weight: 900;">{{ $brandAgency->name }}</span>
+            @else
+                <img src="{{ asset('logo.png?v=2') }}" alt="Logo" class="logo-img" onerror="this.style.display='none'">
+            @endif
             <div class="font-bold text-lg mb-2">نظام التسديدات</div>
             <div style="font-size: 12px;">إشعار سداد فاتورة إلكتروني</div>
             <div style="font-size: 12px;">{{ \Carbon\Carbon::now()->format('Y-m-d H:i:s') }}</div>

@@ -32,14 +32,14 @@ class LoginController extends Controller
 
         $user = Auth::user();
 
-        if (!$user->is_active) {
+        // A deactivated account, or one of a disabled agency: who to contact (never «موقوف»)
+        if (!$user->isAvailable()) {
+            $message = $user->unavailableMessage();
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            throw ValidationException::withMessages([
-                'username' => 'عذراً، هذا الحساب متوقف. يرجى مراجعة الإدارة.',
-            ]);
+            throw ValidationException::withMessages(['username' => $message]);
         }
 
         if ($user->hasAnyRole(['Super Admin', 'Agent'])) {

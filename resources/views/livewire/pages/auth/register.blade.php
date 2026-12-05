@@ -27,7 +27,12 @@ new #[Layout('layouts.guest')] class extends Component {
 
         $validated['password'] = Hash::make($validated['password']);
 
-        event(new Registered($user = User::create($validated)));
+        $user = User::create($validated);
+        // Registered through an agency link (/a/{slug}): the account belongs to that agency
+        if ($agency = \App\Support\Brand::guestAgency()) {
+            $user->forceFill(['agency_id' => $agency->id])->save();
+        }
+        event(new Registered($user));
 
         Auth::login($user);
 
@@ -40,7 +45,7 @@ new #[Layout('layouts.guest')] class extends Component {
         <h2 class="text-2xl font-black text-slate-800">
             {{ __('تسجيل حساب جديد') }}
         </h2>
-        <p class="text-sm text-slate-500 mt-2">انضم إلى شبكة Teacher VC للحوالات </p>
+        <p class="text-sm text-slate-500 mt-2">انضم إلى شبكة {{ \App\Support\Brand::agency()?->name ?? 'Teacher VC' }} للحوالات </p>
     </div>
 
     <form wire:submit="register" action="{{ route('register') }}" method="POST" onsubmit="event.preventDefault();">

@@ -130,6 +130,9 @@ class SimOrderGroupNotifier
             '📦 ' . $this->shortPackageName($order),
         ];
 
+        if ($agency = \App\Support\Brand::of($order->user)) {
+            $lines[] = '🏷️ ' . $t('agency_label') . ': ' . $agency->name;
+        }
         if ($order->customer_name) {
             $lines[] = '🙋 ' . $t('sim_customer_name_short') . ': ' . $order->customer_name;
         }

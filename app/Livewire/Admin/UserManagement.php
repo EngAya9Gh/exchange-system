@@ -32,6 +32,8 @@ class UserManagement extends Component
     public string $custom_vodafone_rate = '';
     // «حساب جملة»: sees and pays each SIM package's wholesale price
     public bool $is_wholesale = false;
+    // «وكالة» the account belongs to ('' = ours): it sees that agency's name, logo and WhatsApp
+    public string $agency_id = '';
 
     // Partner API (other systems order SIM packages with this account's balance)
     public bool $api_enabled = false;
@@ -83,6 +85,7 @@ class UserManagement extends Component
         $this->balance_limit = (float) $user->balance_limit;
         $this->custom_vodafone_rate = $user->hasCustomVodafoneRate() ? static::formatRate((float) $user->custom_vodafone_rate) : '';
         $this->is_wholesale = (bool) $user->is_wholesale;
+        $this->agency_id = (string) ($user->agency_id ?? '');
         $this->api_enabled = (bool) $user->api_enabled;
         $this->api_allowed_ips = (string) $user->api_allowed_ips;
         $this->newApiToken = null;
@@ -139,6 +142,7 @@ class UserManagement extends Component
             'api_enabled' => $this->api_enabled,
             'api_allowed_ips' => trim($this->api_allowed_ips) ?: null,
             'is_wholesale' => $this->is_wholesale,
+            'agency_id' => $this->agency_id !== '' && \App\Models\Agency::whereKey($this->agency_id)->exists() ? (int) $this->agency_id : null,
         ];
 
         // Special rate: fixed until changed by hand. Saving it records today's general rate,
@@ -325,7 +329,7 @@ class UserManagement extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingUserId', 'name', 'username', 'email', 'phone', 'password', 'balance', 'has_unlimited_balance', 'balance_limit', 'custom_vodafone_rate', 'is_wholesale', 'api_enabled', 'api_allowed_ips', 'newApiToken', 'role', 'is_active', 'two_factor_enabled', 'receives_telegram_alerts']);
+        $this->reset(['editingUserId', 'name', 'username', 'email', 'phone', 'password', 'balance', 'has_unlimited_balance', 'balance_limit', 'custom_vodafone_rate', 'is_wholesale', 'agency_id', 'api_enabled', 'api_allowed_ips', 'newApiToken', 'role', 'is_active', 'two_factor_enabled', 'receives_telegram_alerts']);
         $this->resetValidation();
         $this->role = 'Customer';
     }
@@ -353,6 +357,8 @@ class UserManagement extends Component
         $customRatesToReview = User::customVodafoneRatesToReview($generalVodafoneRate);
         $editingUser = $this->editingUserId ? User::find($this->editingUserId) : null;
 
-        return view('livewire.admin.user-management', compact('users', 'availableRoles', 'generalVodafoneRate', 'customRatesToReview', 'editingUser'));
+        $agencies = \App\Models\Agency::orderBy('name')->get(['id', 'name', 'is_active', 'owner_user_id']);
+
+        return view('livewire.admin.user-management', compact('users', 'availableRoles', 'generalVodafoneRate', 'customRatesToReview', 'editingUser', 'agencies'));
     }
 }

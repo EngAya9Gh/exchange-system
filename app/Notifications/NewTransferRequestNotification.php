@@ -104,6 +104,9 @@ class NewTransferRequestNotification extends Notification
             $groupText .= "```{$this->transfer->recipient_phone}```\n";
         }
         $groupText .= "*{$receivedAmountFormatted} {$this->transfer->target_currency}* {$targetFlag}";
+        if ($groupAgency = \App\Support\Brand::of($this->transfer->user)) {
+            $groupText .= "\n🏷️ الوكالة: {$groupAgency->name}"; // an agency user's transfer, told apart in our group
+        }
 
         return [
             'to' => $to,
