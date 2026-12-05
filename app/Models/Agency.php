@@ -87,6 +87,15 @@ class Agency extends Model
             : null;
     }
 
+    /**
+     * The icon of the agency's tab, home-screen shortcut and installed app: its logo, or a neutral SIM icon when it
+     * has none — never ours (a phone that installed the app with our logo kept showing it on the opening screen).
+     */
+    public function iconUrl(): string
+    {
+        return $this->logoUrl() ?? asset('agency-icon.png');
+    }
+
     /** "#AbC" / "abcdef" → "#aabbcc"; null when not a color */
     public static function normalizeColor(?string $color): ?string
     {

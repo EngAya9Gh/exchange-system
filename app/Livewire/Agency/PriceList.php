@@ -237,6 +237,8 @@ class PriceList extends Component
 
         return view('livewire.agency.price-list', [
             'agency' => $agency,
+            // Opened by our admin from «الوكالات», not by the agent himself
+            'asAdmin' => (int) auth()->id() !== (int) $agency->owner_user_id,
             'owner' => $owner,
             'level' => $level,
             'levels' => AgencyPriceLevel::where('agency_id', $agency->id)->withCount('users')->orderByDesc('is_default')->orderBy('name')->get(),

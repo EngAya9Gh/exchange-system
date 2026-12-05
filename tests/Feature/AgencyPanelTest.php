@@ -273,12 +273,24 @@ class AgencyPanelTest extends TestCase
 
     public function test_installed_app_takes_the_agency_name_and_logo(): void
     {
-        $this->get('/manifest.webmanifest?a=mohammed')->assertOk()
+        // No logo yet: a neutral icon on the phone (home screen, opening screen, tab) — never ours
+        $noLogo = $this->get('/manifest.webmanifest?a=mohammed')->assertOk()
             ->assertJsonPath('name', 'محمد للاتصالات')
-            ->assertJsonPath('start_url', '/a/mohammed');
+            ->assertJsonPath('start_url', '/a/mohammed')
+            ->json('icons');
+        $this->assertSame(['192x192', '512x512'], array_column($noLogo, 'sizes'));
+        foreach ($noLogo as $icon) {
+            $this->assertStringEndsWith('/agency-icon.png', $icon['src']);
+        }
+        \App\Support\Brand::forgetCache();
+        $this->get('/login?a=mohammed')->assertSee('agency-icon.png', false)->assertDontSee('logo.png', false);
+
         $this->agency->update(['logo_path' => 'storage/agencies/m.png']);
         \App\Support\Brand::forgetCache(); // a new request in real life
-        $this->assertStringContainsString('/agency-logo/' . $this->agency->id, $this->get('/manifest.webmanifest?a=mohammed')->json('icons.0.src'));
+        $icons = $this->get('/manifest.webmanifest?a=mohammed')->json('icons');
+        $this->assertCount(2, $icons);
+        $this->assertStringContainsString('/agency-logo/' . $this->agency->id, $icons[0]['src']);
+        $this->assertStringContainsString('/agency-logo/' . $this->agency->id, $icons[1]['src']);
 
         \App\Support\Brand::forgetCache();
         $ours = $this->get('/manifest.webmanifest')->assertOk()->json();
@@ -690,9 +702,18 @@ class AgencyPanelTest extends TestCase
     {
         [$five] = $this->pricedPackages();
 
+        // Our admin's words say these are the agency's prices to its users, not the agent's wholesale price with us
         Livewire::actingAs($this->admin)->test(AgenciesManager::class)
+            ->assertSee(__('messages.agencies_prices'))
             ->call('openPrices', $this->agency->id)
-            ->assertSee(__('messages.agency_prices_admin_title', ['name' => 'محمد للاتصالات']));
+            ->assertSee(__('messages.agency_prices_admin_title', ['name' => 'محمد للاتصالات']))
+            ->assertSee(__('messages.agency_prices_hint_admin'))
+            ->assertSee(__('messages.agency_prices_col_cost_admin'))
+            ->assertSee(__('messages.agency_prices_col_yours_admin'))
+            ->assertDontSee(__('messages.agency_prices_hint'));
+        Livewire::actingAs($this->owner)->test(PriceList::class, ['agencyId' => $this->agency->id])
+            ->assertSee(__('messages.agency_prices_hint'))
+            ->assertDontSee(__('messages.agency_prices_hint_admin'));
         Livewire::actingAs($this->admin)->test(PriceList::class, ['agencyId' => $this->agency->id])
             ->set('prices.' . $five->id, '210')->call('savePrices')->assertHasNoErrors();
         $this->assertEquals(210, $five->priceFor($this->member(['balance' => 0])));

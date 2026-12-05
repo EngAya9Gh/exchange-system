@@ -6,7 +6,8 @@
 --}}
 @php
     $headAgency = \App\Support\Brand::agency();
-    $headIcon = $headAgency?->logoUrl() ?? asset('logo.png?v=2');
+    // An agency's users never get our logo, even when the agency has none (neutral icon then)
+    $headIcon = $headAgency ? $headAgency->iconUrl() : asset('logo.png?v=2');
     $headColors = $headAgency?->cssVariables() ?? '';
 @endphp
 @if($headColors !== '')

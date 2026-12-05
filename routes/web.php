@@ -16,12 +16,15 @@ Route::get('manifest.webmanifest', function () {
         if ($color = \App\Models\Agency::normalizeColor($agency->color)) {
             $manifest['theme_color'] = $color;
         }
-        if ($logo = $agency->logo_path) {
-            $type = match (strtolower(pathinfo($logo, PATHINFO_EXTENSION))) {
-                'jpg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'svg' => 'image/svg+xml', default => 'image/png',
-            };
-            $manifest['icons'] = [['src' => $agency->logoUrl(), 'sizes' => 'any', 'type' => $type, 'purpose' => 'any']];
-        }
+        // Home-screen icon and opening (splash) screen: the agency's logo, or a neutral icon — never our logo.
+        // Declared like ours (192 + 512), which phones install reliably.
+        $type = match (strtolower(pathinfo((string) ($agency->logo_path ?: 'agency-icon.png'), PATHINFO_EXTENSION))) {
+            'jpg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'svg' => 'image/svg+xml', default => 'image/png',
+        };
+        $manifest['icons'] = array_map(
+            fn (string $size) => ['src' => $agency->iconUrl(), 'sizes' => $size, 'type' => $type, 'purpose' => 'any'],
+            ['192x192', '512x512']
+        );
     }
 
     return response()->json($manifest, 200, ['Content-Type' => 'application/manifest+json'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

@@ -4,12 +4,15 @@
     $fieldClass = 'rounded-xl border-gray-300 focus:border-primary-500 focus:ring-primary-500 shadow-sm text-sm';
     $inputClass = 'block w-full ' . $fieldClass;
     $generalCount = max(0, $membersCount - $levels->where('is_default', false)->sum('users_count'));
+    // Our admin sees the same screen in words that cannot be taken for the agent's own (wholesale) price with us
+    $adminWords = ['agency_prices_hint', 'agency_prices_general_hint', 'agency_prices_col_ours', 'agency_prices_col_cost', 'agency_prices_col_yours', 'agency_prices_col_profit', 'agency_prices_quick_fill', 'agency_prices_below_cost', 'agency_prices_save'];
+    $say = fn (string $key) => __('messages.' . $key . ($asAdmin && in_array($key, $adminWords, true) ? '_admin' : ''));
 @endphp
 
 <div class="space-y-5">
     {{-- How it works --}}
-    <div class="rounded-2xl bg-primary-50/70 border border-primary-100 p-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
-        💡 {{ __('messages.agency_prices_hint') }}
+    <div class="rounded-2xl p-4 text-xs sm:text-sm leading-relaxed {{ $asAdmin ? 'bg-amber-50 border border-amber-200 text-amber-900 font-bold' : 'bg-primary-50/70 border border-primary-100 text-slate-700' }}">
+        {{ $asAdmin ? '⚠️' : '💡' }} {{ $say('agency_prices_hint') }}
         @if(!$owner)
             <div class="mt-2 font-bold text-amber-700">⚠️ {{ __('messages.agency_prices_no_owner') }}</div>
         @endif
@@ -36,7 +39,7 @@
 
     {{-- The category shown: who is in it --}}
     <div class="rounded-2xl border border-slate-100 p-4 space-y-3">
-        <p class="text-xs font-bold text-slate-500">{{ $level->is_default ? __('messages.agency_prices_general_hint') : __('messages.agency_prices_level_hint') }}</p>
+        <p class="text-xs font-bold text-slate-500">{{ $level->is_default ? $say('agency_prices_general_hint') : __('messages.agency_prices_level_hint') }}</p>
 
         @if(!$level->is_default)
             <div class="flex flex-wrap items-center gap-2">
@@ -68,7 +71,7 @@
 
     {{-- Quick fill --}}
     <form wire:submit="fillFromCost" class="flex flex-wrap items-center gap-2">
-        <span class="text-xs font-black text-slate-600">⚡ {{ __('messages.agency_prices_quick_fill') }}</span>
+        <span class="text-xs font-black text-slate-600">⚡ {{ $say('agency_prices_quick_fill') }}</span>
         <input type="number" step="0.01" min="0" wire:model="fillAmount" class="{{ $fieldClass }} w-24" dir="ltr">
         <select wire:model="fillMode" class="{{ $fieldClass }} w-20 font-bold" dir="ltr">
             <option value="amount">₺</option>
@@ -90,12 +93,12 @@
     @forelse($groups as $tab => $packages)
         <div wire:key="group-{{ $tab }}" class="rounded-2xl border border-slate-100 overflow-hidden">
             <div class="bg-slate-50 px-4 py-2.5 text-sm font-black text-slate-700">{{ SimPackage::tabFlag($tab) }} {{ __('messages.sim_tab_' . $tab) }}</div>
-            <div class="hidden sm:grid grid-cols-[1fr_90px_90px_130px_100px] gap-3 px-4 pt-3 pb-1 text-[11px] font-black text-slate-400">
+            <div class="hidden sm:grid grid-cols-[1fr_90px_90px_130px_100px] gap-3 px-4 pt-3 pb-1 text-[11px] font-black text-slate-400 leading-tight">
                 <span>{{ __('messages.agency_prices_col_package') }}</span>
-                <span>{{ __('messages.agency_prices_col_ours') }}</span>
-                <span>{{ __('messages.agency_prices_col_cost') }}</span>
-                <span>{{ __('messages.agency_prices_col_yours') }}</span>
-                <span>{{ __('messages.agency_prices_col_profit') }}</span>
+                <span>{{ $say('agency_prices_col_ours') }}</span>
+                <span>{{ $say('agency_prices_col_cost') }}</span>
+                <span>{{ $say('agency_prices_col_yours') }}</span>
+                <span>{{ $say('agency_prices_col_profit') }}</span>
             </div>
             <div class="divide-y divide-slate-50">
                 @foreach($packages as $package)
@@ -106,8 +109,8 @@
                             get profit() { return Math.round((this.price - this.cost) * 100) / 100 } }"
                         class="grid grid-cols-3 sm:grid-cols-[1fr_90px_90px_130px_100px] gap-x-3 gap-y-1.5 items-center px-4 py-3">
                         <div class="col-span-3 sm:col-span-1 font-bold text-slate-800 text-sm">{{ $package->localized_name }}</div>
-                        <div class="text-xs text-slate-500"><span class="sm:hidden text-[10px] text-slate-400">{{ __('messages.agency_prices_col_ours') }}: </span><span dir="ltr">{{ $fmt($row['ours']) }} ₺</span></div>
-                        <div class="text-xs font-black text-slate-700"><span class="sm:hidden text-[10px] font-bold text-slate-400">{{ __('messages.agency_prices_col_cost') }}: </span><span dir="ltr">{{ $fmt($row['cost']) }} ₺</span></div>
+                        <div class="text-xs text-slate-500"><span class="sm:hidden text-[10px] text-slate-400">{{ $say('agency_prices_col_ours') }}: </span><span dir="ltr">{{ $fmt($row['ours']) }} ₺</span></div>
+                        <div class="text-xs font-black text-slate-700"><span class="sm:hidden text-[10px] font-bold text-slate-400">{{ $say('agency_prices_col_cost') }}: </span><span dir="ltr">{{ $fmt($row['cost']) }} ₺</span></div>
                         <div class="sm:hidden"></div>
                         <div class="col-span-2 sm:col-span-1">
                             <input type="text" inputmode="decimal" wire:model="prices.{{ $package->id }}" x-on:input="v = $event.target.value"
@@ -117,7 +120,7 @@
                         </div>
                         <div class="text-xs font-black" dir="ltr" :class="profit > 0 ? 'text-emerald-600' : (profit < 0 ? 'text-rose-600' : 'text-slate-400')">
                             <span x-text="(profit > 0 ? '+' : '') + profit.toFixed(2).replace(/\.00$/, '') + ' ₺'"></span>
-                            <div x-show="profit < 0" x-cloak class="text-[10px] font-bold text-rose-500 leading-tight" dir="auto">{{ __('messages.agency_prices_below_cost') }}</div>
+                            <div x-show="profit < 0" x-cloak class="text-[10px] font-bold text-rose-500 leading-tight" dir="auto">{{ $say('agency_prices_below_cost') }}</div>
                         </div>
                     </div>
                 @endforeach
@@ -131,7 +134,7 @@
         <div class="sticky bottom-4 z-10 flex justify-end">
             <button type="button" wire:click="savePrices" wire:loading.attr="disabled"
                 class="px-6 py-3 rounded-2xl text-sm font-black text-white bg-primary-600 hover:bg-primary-700 shadow-lg transition disabled:opacity-60">
-                💾 {{ __('messages.agency_prices_save') }}
+                💾 {{ $say('agency_prices_save') }}
             </button>
         </div>
     @endif
