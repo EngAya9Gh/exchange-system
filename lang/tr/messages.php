@@ -774,6 +774,7 @@ return [
     'user_form_tab_balance' => 'Bakiye',
     'user_form_tab_prices' => 'Fiyatlar ve bayilik',
     'user_form_tab_api' => 'API bağlantısı',
+    'users_col_created' => 'Oluşturulma tarihi',
     'user_username' => 'Kullanıcı adı',
     'user_password_hint' => 'En az :min harf veya rakam. Örnek: Ahmad2026',
     'user_password_short' => 'Şifre kısa: en az :min harf veya rakam. Örnek: Ahmad2026',

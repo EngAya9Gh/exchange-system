@@ -93,6 +93,7 @@
                     <th class="px-6 py-3">{{ __('messages.role') }}</th>
                     <th class="px-6 py-3">{{ __('messages.agency_label') }}</th>
                     <th class="px-6 py-3">{{ __('messages.status') }}</th>
+                    <th class="px-6 py-3 whitespace-nowrap">{{ __('messages.users_col_created') }}</th>
                     <th class="px-6 py-3 text-center">{{ __('messages.actions_label') }}</th>
                 </tr>
             </thead>
@@ -183,6 +184,15 @@
                                 <span class="bg-danger-100 text-danger-800 text-xs font-medium px-2.5 py-0.5 rounded-full">{{ __('messages.status_suspended') }}</span>
                             @endif
                         </td>
+                        {{-- When the account was opened (by our team, an agency or «إنشاء حساب»), in Istanbul time --}}
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            @if($user->created_at)
+                                <div class="font-bold text-slate-700" dir="ltr">{{ $user->created_at->format('Y-m-d') }} <span class="text-xs font-semibold text-slate-400">{{ $user->created_at->format('H:i') }}</span></div>
+                                <div class="text-[11px] text-slate-400">{{ $user->created_at->locale(app()->getLocale())->diffForHumans() }}</div>
+                            @else
+                                <span class="text-slate-300 font-bold">—</span>
+                            @endif
+                        </td>
                         <td class="px-6 py-4 flex justify-center gap-2">
                             <button wire:click="openStatementModal({{ $user->id }})" class="text-slate-600 hover:text-slate-800 font-bold" title="كشف الحساب">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
@@ -206,7 +216,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="px-6 py-8 text-center text-gray-400">
+                        <td colspan="9" class="px-6 py-8 text-center text-gray-400">
                             {{ __('messages.no_users_found') }}
                         </td>
                     </tr>

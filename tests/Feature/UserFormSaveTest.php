@@ -115,4 +115,16 @@ class UserFormSaveTest extends TestCase
             $this->assertStringContainsString('8', $message, $locale);
         }
     }
+
+    /** «عمود لتاريخ إنشاء الحساب» (2026-12-06) */
+    public function test_the_list_shows_when_each_account_was_created(): void
+    {
+        $this->user->forceFill(['created_at' => now()->subDays(3)->setTime(14, 30)])->save();
+
+        Livewire::actingAs($this->admin)->test(UserManagement::class)
+            ->assertSee(__('messages.users_col_created'))
+            ->assertSee(now()->subDays(3)->format('Y-m-d'))
+            ->assertSee('14:30')
+            ->assertSee(now()->subDays(3)->setTime(14, 30)->locale('ar')->diffForHumans());
+    }
 }

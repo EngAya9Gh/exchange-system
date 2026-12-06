@@ -775,6 +775,7 @@ return [
     'user_form_tab_balance' => 'الرصيد',
     'user_form_tab_prices' => 'الأسعار والوكالة',
     'user_form_tab_api' => 'ربط API',
+    'users_col_created' => 'تاريخ الإنشاء',
     'user_username' => 'اسم المستخدم',
     'user_password_hint' => ':min أحرف أو أرقام على الأقل. مثال: Ahmad2026',
     'user_password_short' => 'كلمة المرور قصيرة: :min أحرف أو أرقام على الأقل. مثال: Ahmad2026',

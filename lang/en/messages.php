@@ -775,6 +775,7 @@ return [
     'user_form_tab_balance' => 'Balance',
     'user_form_tab_prices' => 'Prices & agency',
     'user_form_tab_api' => 'API access',
+    'users_col_created' => 'Created',
     'user_username' => 'Username',
     'user_password_hint' => 'At least :min letters or digits. Example: Ahmad2026',
     'user_password_short' => 'The password is short: at least :min letters or digits. Example: Ahmad2026',
