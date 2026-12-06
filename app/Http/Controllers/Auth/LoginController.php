@@ -24,7 +24,13 @@ class LoginController extends Controller
 
         $remember = $request->boolean('remember');
 
-        if (!Auth::attempt($request->only('username', 'password'), $remember)) {
+        // Username, or the email an account registered with («إنشاء حساب»)
+        $login = trim((string) $request->input('username'));
+        $credentials = str_contains($login, '@')
+            ? ['email' => \Illuminate\Support\Str::lower($login), 'password' => (string) $request->input('password')]
+            : ['username' => $login, 'password' => (string) $request->input('password')];
+
+        if (!Auth::attempt($credentials, $remember)) {
             throw ValidationException::withMessages([
                 'username' => 'بيانات الدخول غير صحيحة. يرجى التأكد من اسم المستخدم وكلمة المرور.',
             ]);

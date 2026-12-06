@@ -72,6 +72,12 @@ class DepositFunds extends Component
 
     public function submit()
     {
+        // «للاطلاع فقط»: no money is sent to us for an account our team has not activated
+        if (auth()->user()?->isViewOnly()) {
+            $this->addError('amount', __('messages.view_only_blocked'));
+            return;
+        }
+
         $methods = $this->methods();
         $this->validate([
             'amount' => 'required|numeric|min:1',

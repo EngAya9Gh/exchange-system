@@ -88,6 +88,7 @@ class User extends Authenticatable
             'custom_vodafone_rate_reviewed_at' => 'datetime',
             'api_enabled' => 'boolean',
             'api_last_used_at' => 'datetime',
+            'view_only' => 'boolean',
         ];
     }
 
@@ -225,6 +226,15 @@ class User extends Authenticatable
     {
         // is_active defaults to true in the database (a freshly created model may not carry it yet)
         return (bool) ($this->is_active ?? true) && (!$this->agency_id || (bool) ($this->agency?->is_active ?? true));
+    }
+
+    /**
+     * «للاطلاع فقط»: an account registered by the visitor himself («إنشاء حساب»), not by our team. It sees every screen at retail
+     * prices but places nothing (orders, transfers, deposits, bills) until our team activates it. Set with forceFill.
+     */
+    public function isViewOnly(): bool
+    {
+        return (bool) ($this->view_only ?? false);
     }
 
     /** What a blocked account is told: contact its agency, or us — never «موقوف» */

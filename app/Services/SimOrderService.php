@@ -73,6 +73,10 @@ class SimOrderService
             if (!$buyer->isAvailable()) {
                 throw new SimOrderException($buyer->unavailableMessage(), 'account_unavailable');
             }
+            // «للاطلاع فقط» (registered by himself, not activated yet): sees the packages, orders nothing
+            if ($buyer->isViewOnly()) {
+                throw new SimOrderException(__('messages.view_only_blocked'), 'view_only');
+            }
             // The same order sent twice (a double tap, or sent again after a slow answer while the first went through):
             // checked under the account's lock, so a parallel request waits and then sees the first order
             $previous = $this->recentSameOrder($buyer->id, $package->id, $phoneNumber);

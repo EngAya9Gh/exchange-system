@@ -104,6 +104,15 @@
                             @if($user->api_enabled && $user->hasApiToken())
                                 <span class="inline-flex items-center rounded-full bg-slate-800 text-white px-2 py-0.5 text-[10px] font-black align-middle" title="{{ __('messages.api_section_title') }}">🔌 API</span>
                             @endif
+                            {{-- Registered by himself («إنشاء حساب»): his email, and «للاطلاع فقط» until activated here --}}
+                            @if($user->isViewOnly())
+                                <div class="text-[11px] font-semibold text-slate-500 mt-0.5" dir="ltr">✉️ {{ $user->email }}</div>
+                                <div class="mt-1 flex flex-wrap items-center gap-1">
+                                    <span class="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-black">👁️ {{ __('messages.view_only_badge') }}</span>
+                                    <button type="button" wire:click="toggleViewOnly({{ $user->id }})" wire:confirm="{{ __('messages.view_only_activate_confirm', ['name' => $user->name]) }}"
+                                        class="inline-flex items-center rounded-full bg-emerald-600 text-white hover:bg-emerald-700 px-2 py-0.5 text-[10px] font-black transition">✓ {{ __('messages.view_only_activate') }}</button>
+                                </div>
+                            @endif
                             <div class="mt-1">
                                 <button type="button" wire:click="toggleWholesale({{ $user->id }})" aria-pressed="{{ $user->is_wholesale ? 'true' : 'false' }}"
                                     title="{{ $user->is_wholesale ? __('messages.wholesale_turn_off') : __('messages.wholesale_turn_on') }}"
@@ -187,8 +196,11 @@
                                 {{ $user->is_active ? __('messages.suspend') : __('messages.activate') }}
                             </button>
                             |
-                            <button onclick="confirmDeletion({{ $user->id }})" class="text-red-600 hover:text-red-800 font-bold">
-                                {{ __('messages.delete_btn') ?? 'حذف' }}
+                            {{-- Inline (not a pushed script): the list is opened from another tab without a page load --}}
+                            <button type="button" x-data
+                                @click="Swal.fire({ icon: 'warning', title: @js(__('messages.user_delete_confirm_title', ['name' => $user->name])), text: @js(__('messages.user_delete_confirm_text')), showCancelButton: true, confirmButtonColor: '#ef4444', cancelButtonColor: '#6b7280', confirmButtonText: @js(__('messages.user_delete_confirm_yes')), cancelButtonText: @js(__('messages.cancel_btn')) }).then(r => { if (r.isConfirmed) $wire.deleteUser({{ $user->id }}) })"
+                                class="text-red-600 hover:text-red-800 font-bold">
+                                {{ __('messages.delete_btn') }}
                             </button>
                         </td>
                     </tr>
@@ -228,7 +240,8 @@
             <div class="absolute inset-0" wire:click="closeModal"></div>
             <div class="relative bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-xl flex flex-col max-h-[100dvh] sm:max-h-[calc(100dvh-2rem)] text-start"
                 role="dialog" aria-modal="true" aria-labelledby="user-form-title" @keydown.escape.window="$wire.closeModal()">
-                <form wire:submit="saveUser" class="flex flex-col min-h-0 flex-1" x-data="{ tab: @entangle('formTab') }">
+                {{-- novalidate: a field the browser refuses on a hidden tab blocked the save without a word; the server checks everything and opens that tab --}}
+                <form wire:submit="saveUser" novalidate class="flex flex-col min-h-0 flex-1" x-data="{ tab: @entangle('formTab') }">
 
                     {{-- Header: who is being edited, and the tabs --}}
                     <div class="shrink-0 px-5 sm:px-7 pt-5 sm:pt-6 border-b border-slate-100">
@@ -249,6 +262,7 @@
                                         @endif
                                         @if($editingUser->is_wholesale)<span class="rounded-full bg-teal-50 text-teal-700 px-2 py-0.5">🏷️ {{ __('messages.wholesale_label') }}</span>@endif
                                         @unless($editingUser->is_active)<span class="rounded-full bg-rose-100 text-rose-700 px-2 py-0.5">{{ __('messages.user_inactive_badge') }}</span>@endunless
+                                        @if($editingUser->isViewOnly())<span class="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">👁️ {{ __('messages.view_only_badge') }}</span>@endif
                                     </div>
                                 @endif
                             </div>
@@ -294,9 +308,21 @@
                                     <x-text-input wire:model="phone" type="text" class="mt-1 block w-full text-start" dir="ltr" placeholder="+201..." autocomplete="off" />
                                     <x-input-error :messages="$errors->get('phone')" class="mt-2" />
                                 </div>
-                                <div wire:key="field-password">
+                                <div wire:key="field-email">
+                                    <x-input-label value="{{ __('messages.email') }}" />
+                                    <x-text-input wire:model="email" type="text" inputmode="email" class="mt-1 block w-full text-start" dir="ltr" placeholder="name@gmail.com" autocomplete="off" />
+                                    <p class="mt-1 text-[11px] text-slate-500">{{ __('messages.user_email_hint') }}</p>
+                                    <x-input-error :messages="$errors->get('email')" class="mt-2" />
+                                </div>
+                                {{-- The rule (8 at least) is shown while typing, not only after a refused save --}}
+                                <div wire:key="field-password" class="sm:col-span-2" x-data="{ len: 0 }" @input="len = $event.target.value.length">
                                     <x-input-label value="{{ __('messages.password') }}{{ $editingUserId ? __('messages.leave_blank_to_keep') : '' }}" />
                                     <x-password-input wire:model="password" class="mt-1 block w-full" autocomplete="new-password" />
+                                    <p class="mt-1 text-[11px] font-bold" :class="len === 0 ? 'text-slate-500' : (len < {{ \App\Livewire\Admin\UserManagement::PASSWORD_MIN }} ? 'text-amber-600' : 'text-emerald-600')">
+                                        <span x-show="len >= {{ \App\Livewire\Admin\UserManagement::PASSWORD_MIN }}" style="display: none">✓</span>
+                                        {{ __('messages.user_password_hint', ['min' => \App\Livewire\Admin\UserManagement::PASSWORD_MIN]) }}
+                                        <span x-show="len > 0 && len < {{ \App\Livewire\Admin\UserManagement::PASSWORD_MIN }}" style="display: none" dir="ltr">(<span x-text="len"></span>/{{ \App\Livewire\Admin\UserManagement::PASSWORD_MIN }})</span>
+                                    </p>
                                     <x-input-error :messages="$errors->get('password')" class="mt-2" />
                                 </div>
                             </div>
@@ -314,6 +340,13 @@
                                     <input wire:model="is_active" type="checkbox" class="rounded border-gray-300 text-primary-600 shadow-sm focus:ring-primary-500">
                                     <span class="text-sm text-slate-700 font-bold">{{ __('messages.user_active_label') }}</span>
                                 </label>
+                                <label class="flex items-start gap-2 cursor-pointer" wire:key="field-view-only">
+                                    <input wire:model="view_only" type="checkbox" class="mt-0.5 rounded border-amber-300 text-amber-600 shadow-sm focus:ring-amber-500">
+                                    <span>
+                                        <span class="block text-sm text-slate-700 font-bold">👁️ {{ __('messages.view_only_label') }}</span>
+                                        <span class="block text-[11px] text-slate-500 leading-relaxed">{{ __('messages.view_only_hint') }}</span>
+                                    </span>
+                                </label>
                                 <label class="flex items-center gap-2 cursor-pointer" wire:key="field-2fa">
                                     <input wire:model="two_factor_enabled" type="checkbox" class="rounded border-gray-300 text-primary-600 shadow-sm focus:ring-primary-500">
                                     <span class="text-sm text-slate-700">{{ __('messages.enable_2fa') }}</span>
@@ -329,7 +362,7 @@
                         <div x-show="tab === 'balance'" @if($formTab !== 'balance') style="display: none" @endif class="space-y-4">
                             <div wire:key="field-balance">
                                 <x-input-label value="{{ __('messages.user_balance_now') }}" />
-                                <x-text-input wire:model="balance" type="number" step="0.01" class="mt-1 block w-full text-start font-bold text-green-600" dir="ltr" autocomplete="off" />
+                                <x-text-input wire:model="balance" type="number" step="any" class="mt-1 block w-full text-start font-bold text-green-600" dir="ltr" autocomplete="off" />
                                 <x-input-error :messages="$errors->get('balance')" class="mt-2" />
                             </div>
                             <label wire:key="field-has-limit" class="flex items-center gap-2 cursor-pointer">
@@ -339,7 +372,7 @@
                             @if(!$has_unlimited_balance)
                                 <div wire:key="field-balance-limit" class="{{ $boxClass }} bg-red-50 border-red-100">
                                     <x-input-label value="{{ __('messages.user_limit_label') }}" />
-                                    <x-text-input wire:model="balance_limit" type="number" step="0.01" min="0" class="mt-1 block w-full text-start font-bold text-red-600" dir="ltr" autocomplete="off" />
+                                    <x-text-input wire:model="balance_limit" type="number" step="any" min="0" class="mt-1 block w-full text-start font-bold text-red-600" dir="ltr" autocomplete="off" />
                                     <x-input-error :messages="$errors->get('balance_limit')" class="mt-2" />
                                 </div>
                             @endif
@@ -578,24 +611,3 @@
         </div>
     @endif
 </div>
-
-@push('scripts')
-<script>
-    function confirmDeletion(id) {
-        Swal.fire({
-            title: 'هل أنت متأكد؟',
-            text: "لن يتم حذف المستخدم نهائياً، سيتم نقله إلى الأرشيف (حذف ناعم).",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#ef4444',
-            cancelButtonColor: '#6b7280',
-            confirmButtonText: 'نعم، قم بالحذف!',
-            cancelButtonText: 'إلغاء'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                @this.call('deleteUser', id);
-            }
-        })
-    }
-</script>
-@endpush

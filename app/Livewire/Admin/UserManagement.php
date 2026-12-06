@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\ExchangeRateService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -22,12 +23,15 @@ class UserManagement extends Component
     // Form fields for create/edit
     /** Tabs of the add / edit dialog and the fields on each (a failed save opens the first tab with an error) */
     public const FORM_TABS = [
-        'account' => ['name', 'username', 'email', 'phone', 'password', 'role', 'is_active', 'two_factor_enabled', 'receives_telegram_alerts'],
+        'account' => ['name', 'username', 'email', 'phone', 'password', 'role', 'is_active', 'view_only', 'two_factor_enabled', 'receives_telegram_alerts'],
         'balance' => ['balance', 'has_unlimited_balance', 'balance_limit'],
         'prices' => ['custom_vodafone_rate', 'is_wholesale', 'agency_id'],
         'api' => ['api_enabled', 'api_allowed_ips'],
     ];
     public string $formTab = 'account';
+
+    /** Shortest password accepted (shown under the field while typing) */
+    public const PASSWORD_MIN = 8;
 
     public ?int $editingUserId = null;
     public string $name = '';
@@ -53,6 +57,8 @@ class UserManagement extends Component
     public ?string $newApiToken = null;
 
     public bool $is_active = true;
+    /** «للاطلاع فقط»: sees everything, places nothing (accounts registered from «إنشاء حساب» start so) */
+    public bool $view_only = false;
     public bool $two_factor_enabled = false;
     public bool $receives_telegram_alerts = false;
 
@@ -101,6 +107,7 @@ class UserManagement extends Component
         $this->api_allowed_ips = (string) $user->api_allowed_ips;
         $this->newApiToken = null;
         $this->is_active = $user->is_active;
+        $this->view_only = $user->isViewOnly();
         $this->two_factor_enabled = $user->two_factor_enabled;
         $this->receives_telegram_alerts = $user->hasDirectPermission('receive_telegram_alerts');
         
@@ -129,13 +136,19 @@ class UserManagement extends Component
             }],
         ];
 
-        if (!$this->editingUserId || !empty($this->password)) {
-            $rules['password'] = 'required|min:8';
+        if (!$this->editingUserId || $this->password !== '') {
+            $rules['password'] = 'required|string|min:' . self::PASSWORD_MIN;
         }
 
+        // Pasted values often carry spaces; emails are kept in lower case (sign-in by email)
+        $this->name = trim($this->name);
+        $this->username = trim($this->username);
+        $this->email = Str::lower(trim($this->email));
+        $this->phone = trim($this->phone);
         $this->custom_vodafone_rate = trim(str_replace(',', '.', $this->custom_vodafone_rate));
         try {
             $this->validate($rules, [
+                'password.min' => __('messages.user_password_short', ['min' => self::PASSWORD_MIN]),
                 'custom_vodafone_rate.numeric' => __('messages.custom_rate_invalid'),
                 'custom_vodafone_rate.min' => __('messages.custom_rate_invalid'),
                 'custom_vodafone_rate.max' => __('messages.custom_rate_invalid'),
@@ -158,7 +171,7 @@ class UserManagement extends Component
 
         $data = [
             'name' => $this->name,
-            'username' => $this->username,
+            'username' => $this->username !== '' ? $this->username : null,
             'email' => empty($this->email) ? null : $this->email,
             'phone' => empty($this->phone) ? null : $this->phone,
             'balance' => $this->balance,
@@ -184,7 +197,7 @@ class UserManagement extends Component
             ];
         }
 
-        if (!empty($this->password)) {
+        if ($this->password !== '') {
             $data['password'] = Hash::make($this->password);
         }
 
@@ -198,6 +211,7 @@ class UserManagement extends Component
             }
             
             $user->update($data);
+            $user->forceFill(['view_only' => $this->view_only])->save();
             $user->syncRoles([$this->role]);
             
             if ($this->receives_telegram_alerts) {
@@ -222,6 +236,7 @@ class UserManagement extends Component
             session()->flash('success', 'تم تحديث بيانات المستخدم بنجاح.');
         } else {
             $user = User::create($data);
+            $user->forceFill(['view_only' => $this->view_only])->save();
             $user->assignRole($this->role);
             
             if ($this->receives_telegram_alerts) {
@@ -280,6 +295,17 @@ class UserManagement extends Component
         session()->flash('success', __($user->is_wholesale ? 'messages.wholesale_turned_on' : 'messages.wholesale_turned_off', ['name' => $user->name]));
     }
 
+    /** «✓ تفعيل» in the users list: a view-only account (registered by himself) may now order, or back */
+    public function toggleViewOnly(int $id): void
+    {
+        $admin = auth()->user();
+        abort_unless($admin && ($admin->can('manage_users') || $admin->hasRole('Super Admin')), 403);
+
+        $user = User::findOrFail($id);
+        $user->forceFill(['view_only' => !$user->isViewOnly()])->save();
+        session()->flash('success', __($user->isViewOnly() ? 'messages.view_only_turned_on' : 'messages.view_only_activated', ['name' => $user->name]));
+    }
+
     public function toggleStatus(int $id): void
     {
         $user = User::findOrFail($id);
@@ -314,10 +340,12 @@ class UserManagement extends Component
 
     public function deleteUser(int $id): void
     {
+        $admin = auth()->user();
+        abort_unless($admin && ($admin->can('manage_users') || $admin->hasRole('Super Admin')), 403);
         $user = User::findOrFail($id);
         
         if ($user->id === auth()->id()) {
-            session()->flash('error', 'لا يمكنك حذف حسابك الخاص.');
+            session()->flash('error', __('messages.user_cannot_delete_self'));
             return;
         }
 
@@ -329,7 +357,7 @@ class UserManagement extends Component
         }
 
         $user->delete(); // This performs a soft delete because of the SoftDeletes trait
-        session()->flash('success', 'تم حذف المستخدم بنجاح.');
+        session()->flash('success', __('messages.user_deleted'));
     }
 
     /** Creates (or replaces) the account's partner API key; shown once in the form. */
@@ -400,7 +428,7 @@ class UserManagement extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingUserId', 'name', 'username', 'email', 'phone', 'password', 'balance', 'has_unlimited_balance', 'balance_limit', 'custom_vodafone_rate', 'is_wholesale', 'agency_id', 'api_enabled', 'api_allowed_ips', 'newApiToken', 'role', 'is_active', 'two_factor_enabled', 'receives_telegram_alerts', 'formTab']);
+        $this->reset(['editingUserId', 'name', 'username', 'email', 'phone', 'password', 'balance', 'has_unlimited_balance', 'balance_limit', 'custom_vodafone_rate', 'is_wholesale', 'agency_id', 'api_enabled', 'api_allowed_ips', 'newApiToken', 'role', 'is_active', 'two_factor_enabled', 'receives_telegram_alerts', 'formTab', 'view_only']);
         $this->resetValidation();
         $this->role = 'Customer';
     }

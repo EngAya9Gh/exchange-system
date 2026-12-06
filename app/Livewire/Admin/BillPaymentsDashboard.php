@@ -339,6 +339,12 @@ class BillPaymentsDashboard extends Component
 
     public function sorgula(FaturaApiService $apiService)
     {
+        // «للاطلاع فقط»: the inquiry shows a subscriber's name and bills, so it waits for the account's activation too
+        if (auth()->user()?->isViewOnly()) {
+            session()->flash('sorgula_error', __('messages.view_only_blocked'));
+            return;
+        }
+
         $this->validate();
 
         $result = $apiService->sorgula($this->selectedKurumId, $this->aboneNo);

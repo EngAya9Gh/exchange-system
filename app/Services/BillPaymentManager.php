@@ -25,6 +25,10 @@ class BillPaymentManager
      */
     public function processPayment(User $user, int $kurumId, string $aboneNo, float $amount, string $faturaNo = '', ?string $billInquiryId = null): array
     {
+        if ($user->isViewOnly()) {
+            return ['success' => false, 'message' => __('messages.view_only_blocked')];
+        }
+
         // 1. Calculate Commission based on Billing Settings
         $systemCommission = 0.0;
         

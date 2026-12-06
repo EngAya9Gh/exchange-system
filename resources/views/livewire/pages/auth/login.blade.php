@@ -13,7 +13,7 @@
         @csrf
         <!-- Username -->
         <div>
-            <x-input-label for="username" :value="__('اسم المستخدم')" class="text-slate-700 font-bold" />
+            <x-input-label for="username" :value="__('messages.login_username_or_email')" class="text-slate-700 font-bold" />
             <input id="username" class="block mt-2 w-full bg-slate-50 text-slate-800 font-semibold rounded-xl border-none focus:ring-2 focus:ring-primary-500 px-4 py-3.5 transition" type="text" name="username" value="{{ old('username') }}" required autofocus autocomplete="username" />
             <x-input-error :messages="$errors->get('username')" class="mt-2 text-rose-500" />
         </div>
@@ -60,6 +60,18 @@
             </button>
         </div>
     </form>
+
+    {{-- «إنشاء حساب» (email + password): a view-only account to see our services and prices; ours only, never under an agency's brand --}}
+    @if(!\App\Support\Brand::agency())
+        <div class="mt-6 flex items-center gap-3 text-xs font-bold text-slate-400">
+            <span class="h-px flex-1 bg-slate-200"></span>{{ __('messages.login_no_account') }}<span class="h-px flex-1 bg-slate-200"></span>
+        </div>
+        <a href="{{ route('register') }}"
+            class="mt-4 w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-white border-2 border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 font-black transition">
+            ✉️ <span>{{ __('messages.login_register_button') }}</span>
+        </a>
+        <p class="mt-2 text-center text-[11px] font-semibold text-slate-400 leading-relaxed">{{ __('messages.login_register_hint') }}</p>
+    @endif
 
     {{-- Public SIM balance check (no login needed) --}}
     <a href="{{ route('sims.balance', \App\Support\Brand::linkParams()) }}"

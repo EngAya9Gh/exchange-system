@@ -195,6 +195,36 @@ return [
     |
     */
 
-    'attributes' => [],
+    // Needed here: the app's fallback locale is Arabic, so without them English screens showed Arabic field names
+    'attributes' => [
+        'name' => 'name',
+        'username' => 'username',
+        'email' => 'email',
+        'phone' => 'phone',
+        'password' => 'password',
+        'password_confirmation' => 'password confirmation',
+        'current_password' => 'current password',
+        'role' => 'role',
+        'balance' => 'balance',
+        'balance_limit' => 'credit limit',
+        'amount' => 'amount',
+        'notes' => 'notes',
+        'note' => 'note',
+        'recipient_name' => 'recipient name',
+        'recipient_phone' => 'recipient number',
+        'destination' => 'destination',
+        'phone_number' => 'phone number',
+        'custom_vodafone_rate' => 'special Vodafone Cash rate',
+        'api_allowed_ips' => 'allowed IP addresses',
+        'agency_id' => 'agency',
+        'price' => 'price',
+        'wholesale_price' => 'wholesale price',
+        'cost_price' => 'cost price',
+        'receipt' => 'receipt image',
+        'image' => 'image',
+        'logo' => 'logo',
+        'code' => 'code',
+        'otp' => 'verification code',
+    ],
 
 ];

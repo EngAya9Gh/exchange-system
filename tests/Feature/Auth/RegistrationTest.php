@@ -21,6 +21,9 @@ class RegistrationTest extends TestCase
 
     public function test_new_users_can_register(): void
     {
+        \Spatie\Permission\Models\Role::findOrCreate('Customer', 'web');
+        \Spatie\Permission\Models\Role::findOrCreate('Super Admin', 'web');
+
         $component = Volt::test('pages.auth.register')
             ->set('name', 'Test User')
             ->set('email', 'test@example.com')
@@ -29,8 +32,10 @@ class RegistrationTest extends TestCase
 
         $component->call('register');
 
-        $component->assertRedirect(route('dashboard', absolute: false));
+        // A view-only customer account (see SelfRegistrationTest), to the systems' page
+        $component->assertRedirect(route('apps', absolute: false));
 
         $this->assertAuthenticated();
+        $this->assertTrue(auth()->user()->isViewOnly());
     }
 }

@@ -110,6 +110,12 @@ class NewTransferRequest extends Component
 
     public function submitRequest(): void
     {
+        // «للاطلاع فقط»: the form and the rates are shown, no transfer is sent
+        if (auth()->user()?->isViewOnly()) {
+            $this->addError('amount', __('messages.view_only_blocked'));
+            return;
+        }
+
         $this->validate([
             'recipient_name' => 'required|string|max:255',
             'recipient_phone' => 'required|string|max:20',

@@ -5,9 +5,9 @@ use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
 Route::middleware('guest')->group(function () {
-// Registration is disabled completely
-    // Volt::route('register', 'pages.auth.register')
-    //     ->name('register');
+    // «إنشاء حساب» (2026-12-06): email + password, opens a view-only customer account until our team activates it
+    Volt::route('register', 'pages.auth.register')
+        ->name('register');
 
     Route::view('login', 'livewire.pages.auth.login')
         ->name('login');

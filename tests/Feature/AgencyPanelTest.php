@@ -911,6 +911,23 @@ class AgencyPanelTest extends TestCase
             ->assertDontSee(__('messages.user_form_tab_api'));
     }
 
+    public function test_the_users_delete_button_works_from_any_tab(): void
+    {
+        $member = $this->member();
+
+        // Its confirmation is on the button itself: a script pushed by the list never ran when the list was opened
+        // from another tab of the dashboard, so «حذف» did nothing
+        Livewire::actingAs($this->admin)->test(UserManagement::class)
+            ->assertSeeHtml('$wire.deleteUser(' . $member->id . ')')
+            ->assertDontSeeHtml('confirmDeletion(')
+            ->call('deleteUser', $member->id)
+            ->assertSee(__('messages.user_deleted'));
+        $this->assertSoftDeleted($member);
+
+        Livewire::actingAs($this->outsider)->test(UserManagement::class)->call('deleteUser', $this->owner->id)->assertForbidden();
+        $this->assertNotSoftDeleted($this->owner);
+    }
+
     public function test_the_quick_fill_says_what_it_does(): void
     {
         Livewire::actingAs($this->admin)->test(PriceList::class, ['agencyId' => $this->agency->id])

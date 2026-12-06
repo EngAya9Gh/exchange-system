@@ -208,7 +208,8 @@
         <div class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" wire:key="sim-package-form">
             <div class="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-xl flex flex-col max-h-[100dvh] sm:max-h-[calc(100dvh-2rem)]"
                 role="dialog" aria-modal="true" aria-labelledby="sim-package-form-title" @keydown.escape.window="$wire.cancel()">
-                <form wire:submit="save" class="flex flex-col min-h-0 flex-1" x-data="{ tab: @entangle('formTab') }">
+                {{-- novalidate: a field the browser refuses on a hidden tab would block the save without a word; the server checks everything and opens that tab --}}
+                <form wire:submit="save" novalidate class="flex flex-col min-h-0 flex-1" x-data="{ tab: @entangle('formTab') }">
 
                     {{-- Header --}}
                     <div class="shrink-0 px-5 sm:px-7 pt-5 sm:pt-6 border-b border-slate-100">

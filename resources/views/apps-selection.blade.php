@@ -12,6 +12,7 @@
             <div class="text-center mb-10">
                 <h1 class="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight mb-2">{{ __('messages.welcome_to') ?? 'أهلاً بك في' }} {{ \App\Support\Brand::agency()?->name ?? config('app.name', 'نظام الصرافة') }}</h1>
             </div>
+            <x-view-only-banner class="mb-8" />
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-10">
                 
