@@ -811,6 +811,7 @@ return [
     'register_password_short' => 'The password needs at least 8 characters.',
     'register_too_many' => 'Many accounts were opened from this connection; it can be tried again in an hour.',
     'view_only_blocked' => 'This account is view only: services and prices are shown; orders and transfers open once our team activates it.',
+    'view_only_locked_button' => 'Available once the account is activated',
     'view_only_banner_title' => 'View-only account',
     'view_only_banner_text' => 'Every service and price is shown here. Orders, transfers, adding balance and paying bills open once our team activates the account.',
     'view_only_banner_whatsapp' => 'Account activation on WhatsApp',

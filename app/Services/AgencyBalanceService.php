@@ -31,6 +31,10 @@ class AgencyBalanceService
         if ($amount <= 0) {
             throw new AgencyBalanceException(__('messages.agency_amount_invalid'));
         }
+        // «للاطلاع فقط»: an account not activated yet moves no balance, in either direction
+        if ($owner->isViewOnly() || $member->isViewOnly()) {
+            throw new AgencyBalanceException(__('messages.view_only_blocked'));
+        }
 
         DB::transaction(function () use ($owner, $member, $amount, $direction, $note, $agency) {
             // Same lock order everywhere (lower id first): two transfers can never wait on each other

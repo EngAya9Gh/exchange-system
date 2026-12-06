@@ -123,6 +123,7 @@ JSON;
             ['package_unavailable', 422, $t('الباقة غير موجودة أو غير متاحة للبيع.', 'Paket yok veya satışta değil.')],
             ['invalid_phone', 422, $t('رقم الهاتف لا يناسب نوع الباقة.', 'Telefon numarası paket türüne uygun değil.')],
             ['insufficient_balance', 422, $t('الرصيد لا يكفي لهذه الباقة.', 'Bakiye bu paket için yeterli değil.')],
+            ['view_only', 422, $t('الحساب للاطلاع فقط ولم يُفعَّل بعد، فلا يُسجَّل أي طلب ولا يُخصم شيء.', 'Hesap yalnızca görüntüleme içindir ve henüz etkinleştirilmedi; sipariş oluşturulmaz ve ücret alınmaz.')],
             ['duplicate_order', 409, $t('نفس الباقة طُلبت لنفس الرقم خلال آخر 10 دقائق برقم reference آخر (رقم الطلب الأول في الرسالة)، فلم يُسجَّل طلب آخر ولم يُخصم شيء. يمكن طلبها مرة ثانية بعد 10 دقائق، أو فوراً إذا فشل الطلب الأول.', 'Aynı paket son 10 dakika içinde başka bir reference ile aynı numaraya sipariş edildi (ilk siparişin numarası mesajdadır); ikinci sipariş oluşturulmadı ve ücret alınmadı. 10 dakika sonra tekrar sipariş edilebilir, ilk sipariş başarısız olduysa hemen.')],
             ['order_not_found', 404, $t('لا يوجد طلب بهذا الرقم في حسابك.', 'Hesabınızda bu numarayla bir talep yok.')],
             ['too_many_requests', 429, $t('تجاوز الحد: 60 طلباً في الدقيقة.', 'Sınır aşıldı: dakikada 60 istek.')],

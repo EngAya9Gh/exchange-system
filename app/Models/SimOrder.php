@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RefusesViewOnlyAccounts;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SimOrder extends Model
 {
-    use SoftDeletes;
+    use SoftDeletes, RefusesViewOnlyAccounts;
 
     public const STATUS_PENDING = 'pending';
     public const STATUS_COMPLETED = 'completed';

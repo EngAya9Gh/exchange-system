@@ -133,7 +133,7 @@
             {{-- «sending»: one order per confirmation, even if the form is sent again while the first is on its way --}}
             <form class="space-y-6"
                 x-data="{ sending: false }"
-                @submit.prevent="if (sending) return; Swal.fire({
+                @submit.prevent="if (sending || @js(auth()->user()->isViewOnly())) return; Swal.fire({
                     title: @js(__('messages.sim_confirm_title')),
                     text: @js(__('messages.sim_confirm_text', ['package' => $selectedPackage->localized_name, 'price' => SimPackage::formatPrice($selectedPackage->priceFor(auth()->user())), 'phone' => '__PHONE__'])).replace('__PHONE__', (v => {
                         @if(!$selectedPackage->usesLinePrefix())
@@ -246,16 +246,22 @@
                     <div class="text-2xl font-black text-primary-600 shrink-0" dir="ltr">{{ SimPackage::formatPrice($selectedPackage->priceFor(auth()->user())) }} ₺</div>
                 </div>
 
+                <x-view-only-lock />
                 <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
                     <button type="button" wire:click="clearSelection"
                         class="px-6 py-3 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
                         {{ __('messages.sim_cancel') }}
                     </button>
+                    @if(auth()->user()->isViewOnly())
+                        {{-- «للاطلاع فقط»: the package and its price are shown, no order is sent (the note is above) --}}
+                        <x-view-only-locked-button class="px-8" />
+                    @else
                     <button type="submit" wire:loading.attr="disabled" wire:target="placeOrder"
                         class="px-8 py-3 rounded-xl text-sm font-black text-white bg-primary-600 hover:bg-primary-700 shadow-sm transition disabled:opacity-60 disabled:cursor-wait flex items-center justify-center gap-2">
                         <span wire:loading.remove wire:target="placeOrder">{{ __('messages.sim_submit_order') }}</span>
                         <span wire:loading wire:target="placeOrder">{{ __('messages.sim_submitting') }}</span>
                     </button>
+                    @endif
                 </div>
             </form>
         </div>

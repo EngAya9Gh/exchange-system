@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RefusesViewOnlyAccounts;
 use Illuminate\Database\Eloquent\Model;
 
 class DepositRequest extends Model
 {
+    use RefusesViewOnlyAccounts;
+
     protected $fillable = [
         'user_id',
         'agency_id', // an agency user's request: handled by that agency, not by us

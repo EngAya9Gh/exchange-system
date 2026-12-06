@@ -810,6 +810,7 @@ return [
     'register_password_short' => 'Şifre en az 8 karakter olmalı.',
     'register_too_many' => 'Bu bağlantıdan çok sayıda hesap açıldı; bir saat sonra tekrar denenebilir.',
     'view_only_blocked' => 'Bu hesap yalnızca görüntüleme içindir: hizmetler ve fiyatlar görünür; siparişler ve transferler hesap ekibimizce etkinleştirildikten sonra açılır.',
+    'view_only_locked_button' => 'Hesap etkinleştirilince açılır',
     'view_only_banner_title' => 'Görüntüleme hesabı',
     'view_only_banner_text' => 'Tüm hizmetler ve fiyatlar burada görünür. Siparişler, transferler, bakiye yükleme ve fatura ödeme hesap ekibimizce etkinleştirildikten sonra açılır.',
     'view_only_banner_whatsapp' => 'WhatsApp ile hesap etkinleştirme',

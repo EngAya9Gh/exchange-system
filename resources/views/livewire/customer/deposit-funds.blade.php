@@ -85,11 +85,19 @@
         </div>
 
         <!-- Submit -->
+        @if(auth()->user()->isViewOnly())
+            {{-- «للاطلاع فقط»: no deposit request is sent --}}
+            <div class="pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
+                <x-view-only-lock class="sm:me-auto" />
+                <x-view-only-locked-button class="px-8" />
+            </div>
+        @else
         <div class="pt-4 border-t border-gray-100 flex justify-end">
             <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white font-bold py-3 px-8 rounded-xl shadow-md transition-transform hover:-translate-y-1 focus:ring-4 focus:ring-primary-300 flex items-center gap-2">
                 <span wire:loading.remove wire:target="submit">{{ __('messages.confirm_and_continue_whatsapp') }}</span>
                 <span wire:loading wire:target="submit">{{ __('messages.sending') }}</span>
             </button>
         </div>
+        @endif
     </form>
 </div>

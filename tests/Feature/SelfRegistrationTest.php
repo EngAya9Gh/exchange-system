@@ -2,18 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AgencyBalanceException;
 use App\Exceptions\SimOrderException;
+use App\Exceptions\ViewOnlyAccountException;
 use App\Livewire\Admin\BillPaymentsDashboard;
 use App\Livewire\Admin\UserManagement;
 use App\Livewire\Customer\DepositFunds;
 use App\Livewire\Customer\NewTransferRequest;
+use App\Livewire\Sim\BuyPackage;
 use App\Models\Agency;
+use App\Models\BillPayment;
 use App\Models\DepositRequest;
 use App\Models\SimOrder;
 use App\Models\SimPackage;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Notifications\NewViewOnlyAccountNotification;
+use App\Services\AgencyBalanceService;
 use App\Services\BillPaymentManager;
 use App\Services\SimOrderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -217,5 +222,94 @@ class SelfRegistrationTest extends TestCase
         $outsider = User::factory()->create();
         $outsider->assignRole('Customer');
         Livewire::actingAs($outsider)->test(UserManagement::class)->call('toggleViewOnly', $user->id)->assertForbidden();
+    }
+
+    /** «كل ازرار الدفع… متاحة. قفل كلشي» (2026-12-06): no action button on any screen, only a locked one */
+    public function test_every_action_button_is_locked_on_its_screen(): void
+    {
+        $user = $this->visitor();
+        $user->update(['balance' => 5000]);
+        $locked = __('messages.view_only_locked_button');
+
+        // Vodafone Cash transfer: the rates and totals are shown, no send button
+        Livewire::actingAs($user)->test(NewTransferRequest::class)->set('amount', 100)
+            ->assertSee($locked)->assertSee(__('messages.view_only_blocked'))
+            ->assertDontSeeHtml('wire:target="submitRequest"')->assertDontSee(__('messages.send_request_for_review'));
+
+        // Deposit
+        Livewire::actingAs($user)->test(DepositFunds::class)
+            ->assertSee($locked)->assertDontSeeHtml('wire:target="submit"')->assertDontSee(__('messages.confirm_and_continue_whatsapp'));
+
+        // Bills: no inquiry, and no «ادفع» even with a bill list forced in from the browser
+        $bills = Livewire::actingAs($user)->test(BillPaymentsDashboard::class)
+            ->set('selectedKurumId', 1)->set('aboneNo', '123456')
+            ->assertSee($locked)->assertDontSee(__('messages.query_bill'))
+            ->set('isQueried', true)->set('dueBills', [['Amount' => 50, 'BillOrderNumber' => 'F-1']])
+            ->assertDontSeeHtml('wire:click="payBill(')
+            ->call('payBill', 0)->assertSee(__('messages.view_only_blocked'));
+        $this->assertSame(0, BillPayment::count());
+
+        // Packages: the package and its price, no order button; the Enter key sends nothing either
+        Livewire::actingAs($user)->test(BuyPackage::class)->call('selectPackage', $this->package()->id)
+            ->assertSee($locked)->assertDontSee(__('messages.sim_submit_order'))
+            ->assertSeeHtml('if (sending || true) return;')
+            ->set('phoneNumber', '5051234567')->call('placeOrder')->assertHasErrors('order');
+        $this->assertSame(0, SimOrder::count());
+        $this->assertEquals(5000, $user->fresh()->balance);
+
+        // Once activated: the real buttons
+        $user->forceFill(['view_only' => false])->save();
+        Livewire::actingAs($user)->test(NewTransferRequest::class)->assertSeeHtml('wire:target="submitRequest"')->assertDontSee($locked);
+        Livewire::actingAs($user)->test(DepositFunds::class)->assertSee(__('messages.confirm_and_continue_whatsapp'))->assertDontSee($locked);
+        Livewire::actingAs($user)->test(BuyPackage::class)->call('selectPackage', $this->package()->id)
+            ->assertSee(__('messages.sim_submit_order'))->assertSeeHtml('if (sending || false) return;');
+    }
+
+    /** The last line: whatever the path, nothing that moves money is recorded for a view-only account */
+    public function test_no_money_record_is_ever_created_for_it(): void
+    {
+        $user = $this->visitor();
+        $stale = User::find($user->id); // a copy held in memory…
+        foreach ([\App\Models\Transfer::class, SimOrder::class, DepositRequest::class, BillPayment::class] as $model) {
+            try {
+                $model::create(['user_id' => $user->id]);
+                $this->fail($model . ' was created for a view-only account');
+            } catch (ViewOnlyAccountException $e) {
+                $this->assertSame(__('messages.view_only_blocked'), $e->getMessage());
+            }
+        }
+        $this->assertSame(0, \App\Models\Transfer::count() + SimOrder::count() + DepositRequest::count() + BillPayment::count());
+
+        // …does not help: the flag is read from the database when the record is made
+        $stale->forceFill(['view_only' => false]);
+        $this->assertFalse($stale->isViewOnly());
+        $this->expectException(ViewOnlyAccountException::class);
+        SimOrder::create(['user_id' => $stale->id]);
+    }
+
+    public function test_the_partner_api_and_agency_balance_refuse_it_too(): void
+    {
+        $user = $this->visitor();
+        $user->forceFill(['api_enabled' => true, 'balance' => 5000])->save();
+        $key = $user->issueApiToken();
+
+        $this->json('POST', '/api/v1/orders', ['package_id' => $this->package()->id, 'phone' => '5051234567', 'reference' => 'R-1'], ['Authorization' => 'Bearer ' . $key])
+            ->assertStatus(422)->assertJsonPath('error.code', 'view_only');
+        $this->assertSame(0, SimOrder::count());
+
+        // An agency owner not activated moves no balance to his users, and none comes back to him
+        $agency = Agency::create(['name' => 'Test', 'slug' => 'test-agency', 'whatsapp' => '905551112233', 'owner_user_id' => $user->id]);
+        $user->forceFill(['agency_id' => $agency->id])->save();
+        $member = User::factory()->create(['agency_id' => $agency->id, 'balance' => 100]);
+        foreach ([AgencyBalanceService::TOP_UP, AgencyBalanceService::TAKE_BACK] as $direction) {
+            try {
+                app(AgencyBalanceService::class)->transfer($user->fresh(), $member->fresh(), 50, $direction);
+                $this->fail('Balance moved for a view-only owner');
+            } catch (AgencyBalanceException $e) {
+                $this->assertSame(__('messages.view_only_blocked'), $e->getMessage());
+            }
+        }
+        $this->assertEquals(5000, $user->fresh()->balance);
+        $this->assertEquals(100, $member->fresh()->balance);
     }
 }

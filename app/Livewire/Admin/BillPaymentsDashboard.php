@@ -394,6 +394,12 @@ class BillPaymentsDashboard extends Component
 
     public function payBill($billIndex)
     {
+        // «للاطلاع فقط»: nothing is paid (BillPaymentManager refuses too)
+        if (auth()->user()?->isViewOnly()) {
+            session()->flash('pay_error', __('messages.view_only_blocked'));
+            return;
+        }
+
         \Illuminate\Support\Facades\Log::info("payBill called with index: " . $billIndex);
         
         if (!isset($this->dueBills[$billIndex])) {

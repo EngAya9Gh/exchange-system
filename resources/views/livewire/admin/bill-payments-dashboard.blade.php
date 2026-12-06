@@ -85,11 +85,17 @@
                         @error('aboneNo') <span class="text-red-500 text-xs">{{ $message }}</span> @enderror
                     </div>
 
+                    @if(auth()->user()->isViewOnly())
+                        {{-- «للاطلاع فقط»: no inquiry, no payment --}}
+                        <x-view-only-lock class="mb-3" />
+                        <x-view-only-locked-button class="w-full" />
+                    @else
                     <button type="submit" class="w-full inline-flex justify-center rounded-md border border-transparent bg-primary-600 py-3 px-4 text-sm font-bold text-white shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed" 
                         wire:loading.attr="disabled">
                         <span wire:loading.remove wire:target="sorgula">{{ __('messages.query_bill') }}</span>
                         <span wire:loading wire:target="sorgula">{{ __('messages.querying') }}</span>
                     </button>
+                    @endif
                 @endif
             </form>
 
@@ -137,10 +143,14 @@
                                         <p class="text-sm text-gray-600 dark:text-gray-300"><strong>{{ __('messages.bill_number') }}</strong> {{ $bill['BillOrderNumber'] ?? $bill['InvoiceNo'] ?? '' }}</p>
                                         <p class="text-lg font-bold text-gray-900 dark:text-white"><strong>{{ __('messages.bill_amount') }}</strong> {{ $bill['Amount'] ?? $bill['BillAmount'] ?? 0 }}</p>
                                     </div>
+                                    @if(auth()->user()->isViewOnly())
+                                        <x-view-only-locked-button class="!py-1.5 !px-3" />
+                                    @else
                                     <button wire:click="payBill({{ $index }})" style="background-color: #16a34a; color: white;" class="inline-flex justify-center rounded-md border border-transparent py-1.5 px-3 text-sm font-medium shadow-sm hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2" wire:loading.attr="disabled">
                                         <span wire:loading.remove wire:target="payBill({{ $index }})">{{ __('messages.pay_now') }}</span>
                                         <span wire:loading wire:target="payBill({{ $index }})">{{ __('messages.paying') }}</span>
                                     </button>
+                                    @endif
                                 </div>
                             @endforeach
                         </div>

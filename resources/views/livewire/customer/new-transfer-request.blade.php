@@ -199,6 +199,7 @@
                         $user = auth()->user();
                         $availableCredit = $user->has_unlimited_balance ? PHP_FLOAT_MAX : ($user->balance + $user->balance_limit);
                         $cannotAfford = $total_to_pay > $availableCredit;
+                        $viewOnly = $user->isViewOnly(); // «للاطلاع فقط»: the rates and totals are shown, nothing is sent
                     @endphp
 
                     <div
@@ -213,6 +214,10 @@
                         </span>
                     </div>
 
+                    @if($viewOnly)
+                        <x-view-only-lock class="mb-4" />
+                        <x-view-only-locked-button class="w-full py-4 text-lg" />
+                    @else
                     <button type="submit" @if($cannotAfford) disabled @endif wire:loading.attr="disabled"
                         wire:target="submitRequest"
                         class="w-full py-4 bg-gradient-to-r from-primary-600 to-accent-600 hover:from-primary-700 hover:to-accent-700 text-white rounded-xl font-black text-lg shadow-soft transition-transform hover:-translate-y-1 flex justify-center items-center disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
@@ -228,6 +233,7 @@
                             {{ __('messages.sending_and_processing') }}
                         </span>
                     </button>
+                    @endif
                 </div>
             </div>
         </div>
