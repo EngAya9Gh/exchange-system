@@ -163,6 +163,24 @@ class PartnerApiTest extends TestCase
             ->assertStatus(201);
     }
 
+    public function test_the_same_package_to_the_same_number_under_a_new_reference_is_not_charged_twice(): void
+    {
+        $this->order()->assertStatus(201);
+        $first = SimOrder::sole();
+
+        // A partner system that sends the order again with a fresh reference (its own retry): refused, nothing charged
+        $this->order(['reference' => 'ORDER-1002'])->assertStatus(409)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('error.code', 'duplicate_order');
+        $this->assertStringContainsString($first->order_number, $this->order(['reference' => 'ORDER-1003'])->json('error.message'));
+        $this->assertSame(1, SimOrder::count());
+        $this->assertSame(1, $this->sends());
+        $this->assertEquals(730, $this->partner->fresh()->balance);
+
+        // Another number is a new order as usual
+        $this->order(['reference' => 'ORDER-1004', 'phone' => '5059876543'])->assertStatus(201);
+    }
+
     public function test_status_by_order_number_or_reference_and_only_own_orders(): void
     {
         $number = $this->order()->json('order.order_number');

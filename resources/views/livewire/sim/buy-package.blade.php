@@ -116,12 +116,24 @@
             <h3 class="text-lg font-black text-slate-800 mb-6">{{ __('messages.sim_order_details') }}</h3>
 
             @error('order')
-                <div class="mb-6 p-4 bg-rose-50 text-rose-700 rounded-xl border border-rose-100 font-bold">{{ $message }}</div>
+                @if($repeatOf)
+                    {{-- The same order a moment ago: not sent twice; a second one only on purpose, and only once --}}
+                    <div class="mb-6 p-4 bg-amber-50 text-amber-900 rounded-xl border border-amber-200 font-bold">
+                        <div>⚠️ {{ $message }}</div>
+                        <button type="button" wire:click="placeOrder(true)" wire:loading.attr="disabled" wire:target="placeOrder"
+                            class="mt-3 px-4 py-2 rounded-lg text-xs font-black text-amber-800 bg-white border border-amber-300 hover:bg-amber-100 transition disabled:opacity-60">
+                            {{ __('messages.sim_duplicate_order_again') }}
+                        </button>
+                    </div>
+                @else
+                    <div class="mb-6 p-4 bg-rose-50 text-rose-700 rounded-xl border border-rose-100 font-bold">{{ $message }}</div>
+                @endif
             @enderror
 
+            {{-- «sending»: one order per confirmation, even if the form is sent again while the first is on its way --}}
             <form class="space-y-6"
-                x-data
-                @submit.prevent="Swal.fire({
+                x-data="{ sending: false }"
+                @submit.prevent="if (sending) return; Swal.fire({
                     title: @js(__('messages.sim_confirm_title')),
                     text: @js(__('messages.sim_confirm_text', ['package' => $selectedPackage->localized_name, 'price' => SimPackage::formatPrice($selectedPackage->priceFor(auth()->user())), 'phone' => '__PHONE__'])).replace('__PHONE__', (v => {
                         @if(!$selectedPackage->usesLinePrefix())
@@ -137,7 +149,7 @@
                     cancelButtonColor: '#9ca3af',
                     confirmButtonText: @js(__('messages.sim_yes_order')),
                     cancelButtonText: @js(__('messages.sim_cancel'))
-                }).then((result) => { if (result.isConfirmed) $wire.placeOrder() })">
+                }).then((result) => { if (result.isConfirmed && !sending) { sending = true; $wire.placeOrder().finally(() => sending = false) } })">
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div class="md:col-span-2">

@@ -31,8 +31,14 @@ class SimOrderService
     /** Supplier choice "manual" (SIM managers, at purchase time): no automatic load at all, the team loads it from the group */
     public const MANUAL_LOAD = 'manual';
 
+    /** The same package to the same number again within these minutes is taken for a repeat, not a new order */
+    public const DUPLICATE_MINUTES = 10;
+
     /**
-     * @throws SimOrderException when the package is unavailable or the balance is insufficient
+     * @param int|null $repeatOf the earlier order (id) of the same package to the same number that this one repeats on
+     *                       purpose; any other such order within DUPLICATE_MINUTES refuses it as a repeat (double tap,
+     *                       sent again after a slow answer). Only that one: tapping «again» twice still makes one order.
+     * @throws SimOrderException when the package is unavailable, the balance is insufficient or it repeats an order
      */
     public function placeOrder(
         User $user,
@@ -41,9 +47,10 @@ class SimOrderService
         ?string $customerName = null,
         ?string $notes = null,
         ?string $clientReference = null,
-        ?string $supplier = null
+        ?string $supplier = null,
+        ?int $repeatOf = null
     ): SimOrder {
-        $order = DB::transaction(function () use ($user, $packageId, $phoneNumber, $customerName, $notes, $clientReference, $supplier) {
+        $order = DB::transaction(function () use ($user, $packageId, $phoneNumber, $customerName, $notes, $clientReference, $supplier, $repeatOf) {
             $package = SimPackage::active()->find($packageId);
             if (!$package) {
                 throw new SimOrderException(__('messages.sim_package_unavailable'), 'package_unavailable');
@@ -65,6 +72,15 @@ class SimOrderService
             $buyer = $locked[$user->id] ?? throw (new \Illuminate\Database\Eloquent\ModelNotFoundException())->setModel(User::class, [$user->id]);
             if (!$buyer->isAvailable()) {
                 throw new SimOrderException($buyer->unavailableMessage(), 'account_unavailable');
+            }
+            // The same order sent twice (a double tap, or sent again after a slow answer while the first went through):
+            // checked under the account's lock, so a parallel request waits and then sees the first order
+            $previous = $this->recentSameOrder($buyer->id, $package->id, $phoneNumber);
+            if ($previous && $previous->id !== $repeatOf) {
+                throw new SimOrderException(__('messages.sim_duplicate_order', [
+                    'order' => $previous->order_number,
+                    'time' => $previous->created_at->format('H:i'),
+                ]), 'duplicate_order', $previous->id);
             }
             $isExempt = $this->isExemptFromCharge($buyer);
             // An agency's user: his agent's price; «حساب جملة»: the package's wholesale price
@@ -151,6 +167,20 @@ class SimOrderService
         $this->notifyManagers($order);
 
         return $order;
+    }
+
+    /** The account's latest order (not refunded) of this package to this number within DUPLICATE_MINUTES */
+    public function recentSameOrder(int $userId, int $packageId, string $phoneNumber): ?SimOrder
+    {
+        return SimOrder::where('user_id', $userId)
+            ->where('sim_package_id', $packageId)
+            ->where('phone_number', $phoneNumber)
+            ->where('status', '!=', SimOrder::STATUS_REJECTED)
+            ->where('created_at', '>=', now()->subMinutes(self::DUPLICATE_MINUTES))
+            ->latest('id')
+            // A locking read: sees an order committed after this transaction began (a plain read might not, in MySQL)
+            ->lockForUpdate()
+            ->first();
     }
 
     /**

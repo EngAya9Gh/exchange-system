@@ -279,6 +279,85 @@ class SimPackagesTest extends TestCase
         $this->assertEquals(380, $this->customer->fresh()->balance); // 1000 - 350 - 270
     }
 
+    public function test_the_same_order_sent_twice_is_charged_and_loaded_once(): void
+    {
+        $this->customer->update(['balance' => 5000]);
+        $package = $this->package(270);
+        $first = $this->service->placeOrder($this->customer, $package->id, '5051234567');
+
+        // Sent again (double tap, or again after a slow answer): refused, nothing charged, the first order named
+        try {
+            $this->service->placeOrder($this->customer, $package->id, '5051234567');
+            $this->fail('Expected a duplicate_order refusal');
+        } catch (SimOrderException $e) {
+            $this->assertSame('duplicate_order', $e->errorCode);
+            $this->assertSame($first->id, $e->orderId);
+            $this->assertStringContainsString($first->order_number, $e->getMessage());
+        }
+        $this->assertSame(1, SimOrder::count());
+        $this->assertEquals(4730, $this->customer->fresh()->balance);
+        $this->assertSame(1, BalanceTransaction::where('user_id', $this->customer->id)->count());
+
+        // Another number, or another package: a new order as usual
+        $this->service->placeOrder($this->customer, $package->id, '5059999999');
+        $this->service->placeOrder($this->customer, $this->package(350)->id, '5051234567');
+
+        // On purpose: once, as a repeat of that very order
+        $again = $this->service->placeOrder($this->customer, $package->id, '5051234567', repeatOf: $first->id);
+        $this->assertNotSame($first->id, $again->id);
+        $this->expectException(SimOrderException::class);
+        $this->service->placeOrder($this->customer, $package->id, '5051234567', repeatOf: $first->id);
+    }
+
+    public function test_a_refunded_or_older_order_does_not_block_the_same_order(): void
+    {
+        $package = $this->package(270);
+        $first = $this->service->placeOrder($this->customer, $package->id, '5051234567');
+        $this->service->reject($first, $this->admin, 'Wrong number');
+
+        // The first one was refunded: ordering it again is a new order
+        $second = $this->service->placeOrder($this->customer, $package->id, '5051234567');
+
+        // After the 10 minutes: a new order too
+        $this->travel(SimOrderService::DUPLICATE_MINUTES + 1)->minutes();
+        $this->service->placeOrder($this->customer, $package->id, '5051234567');
+        $this->assertSame(3, SimOrder::count());
+        $this->assertEquals(1000 - 270 - 270, $this->customer->fresh()->balance);
+
+        // Our other customers are not affected by this one's orders
+        $other = User::factory()->create(['balance' => 500]);
+        $other->assignRole('Customer');
+        $this->service->placeOrder($other, $package->id, '5051234567');
+        $this->assertNotNull($second->fresh());
+    }
+
+    public function test_the_buy_screen_says_the_order_was_already_sent_and_can_repeat_it_once(): void
+    {
+        $package = $this->package(270);
+        $screen = Livewire::actingAs($this->customer)->test(BuyPackage::class);
+        $order = fn () => $screen->call('selectPackage', $package->id)->set('phoneNumber', '51234567')->call('placeOrder');
+
+        $order()->assertHasNoErrors();
+        $first = SimOrder::sole();
+
+        // Sent again: told, with the first order's number, and not charged
+        $order()->assertHasErrors('order')
+            ->assertSee($first->order_number)
+            ->assertSee(__('messages.sim_duplicate_order_again'))
+            ->assertSet('repeatOf', $first->id);
+        $this->assertSame(1, SimOrder::count());
+        $this->assertEquals(730, $this->customer->fresh()->balance);
+
+        // «طلب آخر لنفس الرقم عن قصد»: one more order, and a second tap on it makes no third one
+        $screen->call('placeOrder', true)->assertHasNoErrors()->assertSet('repeatOf', null);
+        $this->assertSame(2, SimOrder::count());
+        $this->assertEquals(460, $this->customer->fresh()->balance);
+
+        // Sent once more: told again, now about the newest one
+        $order()->assertHasErrors('order')->assertSet('repeatOf', SimOrder::latest('id')->value('id'));
+        $this->assertSame(2, SimOrder::count());
+    }
+
     public function test_order_opens_a_confirmation_window_with_its_details(): void
     {
         $package = $this->package(350);

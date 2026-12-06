@@ -989,6 +989,8 @@ return [
     'sim_cancel' => 'Cancel',
     'sim_order_created' => 'Your order :number was activated successfully.',
     'sim_insufficient_balance' => 'Your balance is not enough for this package.',
+    'sim_duplicate_order' => 'This package was ordered for this number a moment ago (:order at :time), so no second order was made and nothing was charged again.',
+    'sim_duplicate_order_again' => 'A second order for this number, on purpose',
     'sim_package_unavailable' => 'This package is not available right now, please choose another one.',
     'sim_order_error' => 'Something went wrong while saving the order; nothing was deducted. Please try again.',
     'sim_order_error_generic' => 'Unexpected error, please try again.',

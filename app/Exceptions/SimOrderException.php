@@ -11,7 +11,8 @@ use RuntimeException;
  */
 class SimOrderException extends RuntimeException
 {
-    public function __construct(string $message = '', public readonly string $errorCode = 'order_error')
+    /** @param int|null $orderId the order it is about (duplicate_order: the earlier same order) */
+    public function __construct(string $message = '', public readonly string $errorCode = 'order_error', public readonly ?int $orderId = null)
     {
         parent::__construct($message);
     }

@@ -94,7 +94,8 @@ class PartnerApiController extends Controller
                 $reference
             );
         } catch (SimOrderException $e) {
-            return AuthenticatePartnerApi::error($e->errorCode, $e->getMessage(), 422);
+            // duplicate_order: same package to the same number within SimOrderService::DUPLICATE_MINUTES (another reference)
+            return AuthenticatePartnerApi::error($e->errorCode, $e->getMessage(), $e->errorCode === 'duplicate_order' ? 409 : 422);
         } catch (QueryException $e) {
             // Two identical requests at the same moment: the unique reference let only one through
             if ($existing = $this->findByReference($user, $reference)) {

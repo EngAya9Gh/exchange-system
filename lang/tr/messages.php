@@ -988,6 +988,8 @@ return [
     'sim_cancel' => 'İptal',
     'sim_order_created' => ':number numaralı talebiniz başarıyla aktif edildi.',
     'sim_insufficient_balance' => 'Bu paketi satın almak için bakiyeniz yetersiz.',
+    'sim_duplicate_order' => 'Bu paket bu numara için az önce sipariş edildi (:order, saat :time); bu yüzden ikinci sipariş oluşturulmadı ve tutar tekrar düşülmedi.',
+    'sim_duplicate_order_again' => 'Aynı numaraya bilerek ikinci sipariş',
     'sim_package_unavailable' => 'Bu paket şu anda satışta değil, lütfen başka bir paket seçin.',
     'sim_order_error' => 'Talep kaydedilirken bir hata oluştu, bakiyenizden ücret düşülmedi. Lütfen tekrar deneyin.',
     'sim_order_error_generic' => 'Beklenmeyen bir hata oluştu, lütfen tekrar deneyin.',

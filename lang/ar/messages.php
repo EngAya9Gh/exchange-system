@@ -989,6 +989,8 @@ return [
     'sim_cancel' => 'إلغاء',
     'sim_order_created' => 'تم تفعيل طلبك رقم :number بنجاح.',
     'sim_insufficient_balance' => 'رصيدك غير كافٍ لشراء هذه الباقة.',
+    'sim_duplicate_order' => 'هذه الباقة طُلبت لهذا الرقم قبل قليل (الطلب :order الساعة :time)، لذلك لم يُسجَّل طلب آخر ولم يُخصم المبلغ مرة ثانية.',
+    'sim_duplicate_order_again' => 'طلب آخر لنفس الرقم عن قصد',
     'sim_package_unavailable' => 'هذه الباقة غير متاحة حالياً، يرجى اختيار باقة أخرى.',
     'sim_order_error' => 'حدث خطأ أثناء حفظ الطلب، ولم يتم خصم أي مبلغ. حاول مجدداً.',
     'sim_order_error_generic' => 'حدث خطأ غير متوقع، حاول مجدداً.',

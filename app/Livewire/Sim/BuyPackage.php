@@ -36,6 +36,10 @@ class BuyPackage extends Component
     /** SIM managers only: send this order to one supplier ('' = automatic routing from the settings). */
     public string $supplierChoice = '';
 
+    /** The same order placed a moment ago (same package, same number) that the buyer was told about: «again» repeats it once */
+    #[Locked]
+    public ?int $repeatOf = null;
+
     /** The order just placed, shown in the confirmation window until it is closed (always the buyer's own). */
     #[Locked]
     public ?int $lastOrderId = null;
@@ -65,6 +69,7 @@ class BuyPackage extends Component
 
         $this->selectedPackageId = $package?->id;
         $this->supplierChoice = '';
+        $this->repeatOf = null;
         if ($package) {
             $this->region = $package->tabKey(); // keep the selected card in view
         }
@@ -110,6 +115,7 @@ class BuyPackage extends Component
     {
         $this->selectedPackageId = null;
         $this->supplierChoice = '';
+        $this->repeatOf = null;
         $this->resetValidation();
     }
 
@@ -194,9 +200,12 @@ class BuyPackage extends Component
         ];
     }
 
-    public function placeOrder(): void
+    /** @param bool $again the buyer chose to order the same package to the same number again (see $repeatOf) */
+    public function placeOrder(bool $again = false): void
     {
         $this->validate();
+        $repeatOf = $again ? $this->repeatOf : null;
+        $this->repeatOf = null;
 
         $phone = $this->selectedUsesLinePrefix()
             ? self::PHONE_PREFIX . static::lastEightDigits($this->phoneNumber)
@@ -210,9 +219,13 @@ class BuyPackage extends Component
                 trim($this->customerName),
                 trim($this->notes),
                 null,
-                $this->canChooseSupplier() && $this->supplierChoice !== '' ? $this->supplierChoice : null
+                $this->canChooseSupplier() && $this->supplierChoice !== '' ? $this->supplierChoice : null,
+                $repeatOf
             );
         } catch (SimOrderException $e) {
+            if ($e->errorCode === 'duplicate_order') {
+                $this->repeatOf = $e->orderId;
+            }
             $this->addError('order', $e->getMessage());
             return;
         } catch (\Throwable $e) {
