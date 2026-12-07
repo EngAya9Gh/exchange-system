@@ -110,6 +110,18 @@
                     {{ __('messages.roles_and_permissions') }}
                 </button>
             @endcan
+            {{-- «إرسال إشعار»: news and offers to the phones of our customers (our main admin only) --}}
+            @role('Super Admin')
+                <button wire:click="$set('activeTab', 'push_broadcast')"
+                    class="w-full flex items-center px-4 py-3.5 rounded-2xl transition-all {{ $activeTab === 'push_broadcast' ? 'bg-primary-50 text-primary-600 font-bold' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 font-semibold' }}">
+                    <svg class="w-5 h-5 ml-4 {{ $activeTab === 'push_broadcast' ? 'text-primary-600' : 'text-slate-400' }}"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+                    </svg>
+                    {{ __('messages.push_broadcast_menu') }}
+                </button>
+            @endrole
             @can('manage_commissions')
                 <!-- Transfer Commissions -->
                 <button wire:click="$set('activeTab', 'transfer_commissions')"
@@ -322,6 +334,7 @@
                         class="text-primary-600 ml-2">{{ __('messages.system_settings') }}</span> @endif
                         @if($activeTab === 'agencies') <span class="text-primary-600 ml-2">{{ __('messages.agencies_title') }}</span> @endif
                         @if($activeTab === 'role_settings') <span class="text-primary-600 ml-2">{{ __('messages.roles_and_permissions') }}</span> @endif
+                        @if($activeTab === 'push_broadcast') <span class="text-primary-600 ml-2">{{ __('messages.push_broadcast_menu') }}</span> @endif
                         @if($activeTab === 'commissions') <span
                         class="text-primary-600 ml-2">{{ __('messages.commissions') }}</span> @endif
                         @if($activeTab === 'deposit_requests') <span class="text-primary-600 ml-2">{{ __('messages.deposit_requests_title') }}</span> @endif
@@ -447,6 +460,7 @@
                     @if($activeTab === 'billing_commissions') <span class="text-primary-600">عمولات الفواتير</span> @endif
                     @if($activeTab === 'bill_payments_history') <span class="text-primary-600">سجل الفواتير</span> @endif
                     @if($activeTab === 'api_settings') <span class="text-primary-600">إعدادات الـ API</span> @endif
+                    @if($activeTab === 'push_broadcast') <span class="text-primary-600">{{ __('messages.push_broadcast_menu') }}</span> @endif
                     @if($activeTab === 'sim_buy') <span class="text-primary-600">{{ __('messages.sim_buy_package') }}</span> @endif
                     @if($activeTab === 'sim_orders') <span class="text-primary-600">{{ __('messages.sim_orders') }}</span> @endif
                     @if($activeTab === 'sim_packages') <span class="text-primary-600">{{ __('messages.sim_manage_packages') }}</span> @endif
@@ -1424,6 +1438,13 @@
             @can('manage_users')
                 <livewire:admin.agencies-manager />
             @endcan
+        @endif
+
+        {{-- «إرسال إشعار» --}}
+        @if ($activeTab === 'push_broadcast')
+            @role('Super Admin')
+                <livewire:admin.push-broadcast />
+            @endrole
         @endif
 
         <!-- TAB 6: Commission Management ({{ __('messages.commission_settings') }}) -->

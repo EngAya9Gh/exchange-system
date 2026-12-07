@@ -39,6 +39,12 @@ return [
         'api_key' => env('EXCHANGERATE_API_KEY'),
     ],
 
+    // Browser/phone notifications. Optional: without them the keys are made once and kept in the settings table.
+    'webpush' => [
+        'public_key' => env('WEBPUSH_PUBLIC_KEY'),
+        'private_key' => env('WEBPUSH_PRIVATE_KEY'),
+    ],
+
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'bot_username' => env('TELEGRAM_BOT_USERNAME', 'exchange_adbtrk_bot'),

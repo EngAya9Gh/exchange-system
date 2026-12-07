@@ -208,6 +208,14 @@ Route::get('/force-logout', function () {
     return redirect($loginUrl);
 })->name('force-logout');
 
+// «اشترك في الإشعارات»: the devices that accepted notifications, and the page a tapped notification opens
+Route::middleware('auth')->prefix('push')->name('push.')->group(function () {
+    Route::get('key', [\App\Http\Controllers\PushSubscriptionController::class, 'key'])->name('key');
+    Route::post('subscriptions', [\App\Http\Controllers\PushSubscriptionController::class, 'store'])
+        ->middleware('throttle:20,1')->name('subscribe');
+    Route::get('open/{notification}', [\App\Http\Controllers\PushSubscriptionController::class, 'open'])->name('open');
+});
+
 // Registers the bot's webhook with its secret (TelegramWebhookGuard). Our main admin only: it was open to anyone.
 Route::get('/setup-telegram-webhook', function (\Illuminate\Http\Request $request) {
     abort_unless((bool) $request->user()?->hasRole('Super Admin'), 403);

@@ -249,6 +249,12 @@ class User extends Authenticatable
         return $this->belongsTo(Agency::class);
     }
 
+    /** The browsers/phones where this account accepted our notifications */
+    public function pushSubscriptions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(PushSubscription::class);
+    }
+
     /**
      * A user opened by an agency (its second level): uses the packages module only, pays the agency for balance
      * and its deposit requests go to the agency. The agency owner himself is not one: he stays our customer.

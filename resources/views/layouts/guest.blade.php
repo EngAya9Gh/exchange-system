@@ -98,5 +98,7 @@
                 });
             });
         </script>
+        {{-- «خليك أول من يعرف»: notifications on this phone/computer (signed-in accounts only) --}}
+        <x-push-prompt />
     </body>
 </html>
