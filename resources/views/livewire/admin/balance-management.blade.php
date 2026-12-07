@@ -249,7 +249,7 @@
                     <div class="bg-gray-50 px-6 py-4 border-t border-gray-100 flex flex-col sm:flex-row gap-2.5">
                         <button type="button"
                                 @click="
-                                    const text = `إشعار عملية مالية\n----------------\nالزبون: {{ $summaryData['user_name'] }}\nنوع العملية: {{ $summaryData['type_text'] }}\nالمبلغ: {{ number_format($summaryData['amount'], 2) }} ليرة تركية\nالرصيد بعد العملية: {{ number_format(abs($summaryData['balance_after']), 2) }} ليرة تركية ({{ $summaryData['balance_after'] >= 0 ? 'دائن' : 'مدين' }})\nالتاريخ: {{ $summaryData['date'] }}\nرقم السند: #{{ $summaryData['transaction_id'] }}`;
+                                    const text = `إشعار عملية مالية\n----------------\nالزبون: {{ $summaryData['user_name'] }}\nنوع العملية: {{ $summaryData['type_text'] }}\nالمبلغ: {{ number_format($summaryData['amount'], 2) }}🇹🇷 ليرة تركية\nالرصيد بعد العملية: {{ number_format(abs($summaryData['balance_after']), 2) }} ليرة تركية ({{ $summaryData['balance_after'] >= 0 ? 'دائن' : 'مدين' }})\nالتاريخ: {{ $summaryData['date'] }}\nرقم السند: #{{ $summaryData['transaction_id'] }}`;
                                     navigator.clipboard.writeText(text);
                                     copied = true;
                                     setTimeout(() => copied = false, 2500);
@@ -266,7 +266,7 @@
 
                         <button type="button"
                                 @click="
-                                    const shareText = encodeURIComponent(`إشعار عملية مالية\n----------------\nالزبون: {{ $summaryData['user_name'] }}\nنوع العملية: {{ $summaryData['type_text'] }}\nالمبلغ: {{ number_format($summaryData['amount'], 2) }} ليرة تركية\nالرصيد بعد العملية: {{ number_format(abs($summaryData['balance_after']), 2) }} ليرة تركية ({{ $summaryData['balance_after'] >= 0 ? 'دائن' : 'مدين' }})\nالتاريخ: {{ $summaryData['date'] }}\nرقم السند: #{{ $summaryData['transaction_id'] }}`);
+                                    const shareText = encodeURIComponent(`إشعار عملية مالية\n----------------\nالزبون: {{ $summaryData['user_name'] }}\nنوع العملية: {{ $summaryData['type_text'] }}\nالمبلغ: {{ number_format($summaryData['amount'], 2) }}🇹🇷 ليرة تركية\nالرصيد بعد العملية: {{ number_format(abs($summaryData['balance_after']), 2) }} ليرة تركية ({{ $summaryData['balance_after'] >= 0 ? 'دائن' : 'مدين' }})\nالتاريخ: {{ $summaryData['date'] }}\nرقم السند: #{{ $summaryData['transaction_id'] }}`);
                                     let phone = '{{ $summaryData['user_phone'] ?? '' }}'.replace(/[^0-9]/g, '');
                                     let url = phone ? `https://wa.me/${phone}?text=${shareText}` : `https://wa.me/?text=${shareText}`;
                                     window.open(url, '_blank');

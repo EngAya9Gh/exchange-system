@@ -29,7 +29,8 @@ class BalanceNotificationCurrencyTest extends TestCase
             ->assertHasNoErrors()
             ->html();
 
-        $this->assertStringContainsString('المبلغ: 9,600.00 ليرة تركية', $html);
+        // the amount carries Türkiye's flag (2026-12-07), as «50.00🇹🇷 ليرة تركية», in «نسخ الإشعار» and «واتساب»
+        $this->assertSame(2, substr_count($html, 'المبلغ: 9,600.00🇹🇷 ليرة تركية'));
         $this->assertStringContainsString('الرصيد بعد العملية: 9,600.00 ليرة تركية (دائن)', $html);
         $this->assertStringContainsString('9,600.00 ₺', $html);
         $this->assertStringNotContainsString('دولار', $html);
