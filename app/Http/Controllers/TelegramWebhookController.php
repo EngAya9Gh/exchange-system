@@ -21,6 +21,12 @@ class TelegramWebhookController extends Controller
 
     public function handle(Request $request)
     {
+        // Only Telegram itself (its secret header): a forged «قبول/رفض» on a transfer is refused before anything is read
+        if (!\App\Support\TelegramWebhookGuard::accepts($request)) {
+            Log::warning('Telegram webhook refused: missing or wrong secret token', ['ip' => $request->ip()]);
+            return response()->json(['status' => 'forbidden'], 403);
+        }
+
         $data = $request->all();
         
         Log::info('Telegram Webhook Payload:', $data);

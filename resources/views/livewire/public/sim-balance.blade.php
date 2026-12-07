@@ -1,6 +1,6 @@
 @php
     $isRtl = app()->getLocale() === 'ar';
-    $queryUrl = config('services.sim.balance_check_url');
+    $data = fn (float $mb) => \App\Services\SimBalanceLookupService::formatData($mb);
     $whatsApp = 'https://wa.me/' . (\App\Support\Brand::agency() ? \App\Support\Brand::whatsapp() : preg_replace('/\D+/', '', (string) config('services.sim.support_whatsapp')))
         . '?text=' . rawurlencode(__('messages.sim_public_whatsapp_text'));
     $languages = ['ar' => 'العربية', 'tr' => 'Türkçe'];
@@ -41,18 +41,59 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {{-- Embedded supplier query page --}}
+            {{-- Our own form, answered through our server: the page never loads or names the supplier --}}
             <section class="lg:col-span-2 lg:order-2">
-                <div class="bg-white rounded-[28px] shadow-2xl overflow-hidden">
-                    <iframe src="{{ $queryUrl }}" title="{{ __('messages.sim_public_title') }}"
-                        class="w-full h-[560px] sm:h-[640px] border-0 block" loading="lazy"
-                        referrerpolicy="no-referrer" allow="clipboard-write"></iframe>
+                <div class="bg-white rounded-[28px] shadow-2xl p-6 sm:p-8 text-slate-800">
+                    <form wire:submit="check" class="space-y-4">
+                        <label for="sim-code" class="block text-sm font-black text-slate-700">{{ __('messages.sim_public_code_label') }}</label>
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <input id="sim-code" wire:model="code" type="text" inputmode="text" autocomplete="off" dir="ltr" maxlength="40"
+                                placeholder="{{ __('messages.sim_public_code_placeholder') }}"
+                                class="flex-1 min-w-0 rounded-xl border-slate-300 bg-slate-50 px-4 py-3.5 text-lg font-bold tracking-wider text-start focus:border-primary-500 focus:ring-primary-500">
+                            <button type="submit" wire:loading.attr="disabled" wire:target="check"
+                                class="shrink-0 inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-black text-base shadow-sm transition disabled:opacity-60">
+                                <span wire:loading.remove wire:target="check">🔎 {{ __('messages.sim_public_check_button') }}</span>
+                                <span wire:loading wire:target="check">{{ __('messages.sim_public_checking') }}</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    @if($error !== '')
+                        <div class="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700" role="alert">{{ $error }}</div>
+                    @endif
+
+                    @if($result)
+                        @php $percent = $result['total_mb'] > 0 ? (int) round(min(100, $result['remaining_mb'] * 100 / $result['total_mb'])) : 0; @endphp
+                        <div class="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6 space-y-5" wire:key="sim-balance-result">
+                            @if($result['package'] !== '')
+                                <div>
+                                    <div class="text-xs font-bold text-slate-500">{{ __('messages.sim_public_result_package') }}</div>
+                                    <div class="mt-1 text-lg font-black text-slate-900" dir="auto">{{ $result['package'] }}</div>
+                                </div>
+                            @endif
+                            <div>
+                                <div class="flex items-end justify-between gap-3">
+                                    <div>
+                                        <div class="text-xs font-bold text-slate-500">{{ __('messages.sim_public_result_data') }}</div>
+                                        <div class="mt-1 text-3xl font-black text-primary-600" dir="ltr">{{ $data($result['remaining_mb']) }}</div>
+                                    </div>
+                                    @if($result['total_mb'] > 0)
+                                        <div class="text-sm font-bold text-slate-500">{{ __('messages.sim_public_result_of', ['total' => $data($result['total_mb'])]) }}</div>
+                                    @endif
+                                </div>
+                                @if($result['total_mb'] > 0)
+                                    <div class="mt-3 h-3 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-valuenow="{{ $percent }}" aria-valuemin="0" aria-valuemax="100">
+                                        <div class="h-full rounded-full {{ $percent > 20 ? 'bg-emerald-500' : 'bg-amber-500' }}" style="width: {{ $percent }}%"></div>
+                                    </div>
+                                @endif
+                            </div>
+                            <div class="flex items-center justify-between gap-3 border-t border-slate-200 pt-4">
+                                <div class="text-sm font-bold text-slate-500">{{ __('messages.sim_public_result_days') }}</div>
+                                <div class="text-2xl font-black {{ $result['days'] > 3 ? 'text-slate-900' : 'text-amber-600' }}">{{ __('messages.sim_public_days_value', ['count' => $result['days']]) }}</div>
+                            </div>
+                        </div>
+                    @endif
                 </div>
-                <a href="{{ $queryUrl }}" target="_blank" rel="noopener noreferrer"
-                    class="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-white transition">
-                    {{ __('messages.sim_public_open_new_tab') }}
-                    <svg class="w-3.5 h-3.5 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                </a>
             </section>
 
             {{-- How to + call to action --}}

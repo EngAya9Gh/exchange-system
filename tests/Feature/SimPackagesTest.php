@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Exceptions\SimOrderException;
+use App\Livewire\Public\SimBalance;
 use App\Livewire\Sim\BuyPackage;
 use App\Livewire\Sim\Orders;
 use App\Livewire\Sim\PackagesManager;
@@ -14,11 +15,13 @@ use App\Notifications\NewSimOrderNotification;
 use App\Notifications\Channels\TelegramChannel;
 use App\Notifications\Channels\WhatsAppChannel;
 use App\Notifications\SimOrderStatusNotification;
+use App\Services\SimBalanceLookupService;
 use App\Services\SimOrderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -596,20 +599,70 @@ class SimPackagesTest extends TestCase
 
     public function test_public_balance_page_works_without_login(): void
     {
-        // Guest (not logged in) in Arabic
+        // Guest (not logged in) in Arabic: our own form; the supplier is never named or loaded (2026-12-07)
         $this->get(route('sims.balance'))
             ->assertOk()
             ->assertSee(__('messages.sim_public_title', [], 'ar'))
             ->assertSee(__('messages.sim_public_step1', [], 'ar'))
-            ->assertSee('<iframe src="https://esimqrcode.web.app/query"', false)                // embedded supplier page
-            ->assertSee('href="https://esimqrcode.web.app/query" target="_blank"', false)      // fallback link
+            ->assertSee(__('messages.sim_public_check_button', [], 'ar'))
+            ->assertDontSee('esimqrcode')
+            ->assertDontSee('<iframe', false)
             ->assertSee('https://wa.me/905392065497?text=' . rawurlencode(__('messages.sim_public_whatsapp_text', [], 'ar')), false)
             ->assertSee('href="' . route('login') . '"', false)
             ->assertDontSee('270 ₺');                                                          // wholesale prices stay private
+    }
 
-        // The supplier URL can be changed from .env without touching code
-        config(['services.sim.balance_check_url' => 'https://example.test/q']);
-        $this->get(route('sims.balance'))->assertSee('<iframe src="https://example.test/q"', false);
+    /** «كيف المبرمج استطاع كشفها… هل من network؟»: our server asks; the visitor only talks to us and sees four values */
+    public function test_the_balance_is_asked_by_our_server_and_only_four_values_come_back(): void
+    {
+        config(['services.sim.balance_api_url' => 'https://supplier.test/api/esim/query']);
+        Http::fake([
+            'supplier.test/api/esim/query?lookup=8912345' => Http::response(['status' => 'OK', 'usage' => [
+                'packageName' => 'Tele CARD 20GB', 'totalDataMB' => 20480, 'remainingDataMB' => 5120, 'daysRemaining' => 12,
+                'panel' => 'secret-panel.example', 'iccid' => '8990011122233344',
+            ]]),
+            'supplier.test/api/esim/query?lookup=0000000' => Http::response(['error' => 'Siparis bulunamadi'], 404),
+            'supplier.test/*' => Http::response('oops', 500),
+        ]);
+
+        $page = Livewire::test(SimBalance::class)->set('code', ' 891 2345 ')->call('check')
+            ->assertSet('error', '')
+            ->assertSee('Tele CARD 20GB')
+            ->assertSee('5 GB')
+            ->assertSee(__('messages.sim_public_result_of', ['total' => '20 GB']))
+            ->assertSee(__('messages.sim_public_days_value', ['count' => 12]))
+            ->assertDontSee('supplier.test')->assertDontSee('secret-panel')->assertDontSee('8990011122233344');
+        $this->assertSame(['package', 'total_mb', 'remaining_mb', 'days'], array_keys($page->get('result')));
+        $this->assertStringNotContainsString('supplier.test', json_encode($page->snapshot));
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://supplier.test/api/esim/query?lookup=8912345');
+
+        // The supplier's own wording never reaches the page
+        Livewire::test(SimBalance::class)->set('code', '0000000')->call('check')
+            ->assertSee(__('messages.sim_public_not_found'))->assertDontSee('Siparis');
+        Livewire::test(SimBalance::class)->set('code', '1111111')->call('check')->assertSee(__('messages.sim_public_unavailable'));
+        Livewire::test(SimBalance::class)->set('code', 'a<b>')->call('check')->assertSee(__('messages.sim_public_code_invalid'));
+        Http::assertSentCount(3);
+    }
+
+    public function test_one_connection_checks_a_few_codes_a_minute(): void
+    {
+        RateLimiter::clear('sim-balance:127.0.0.1');
+        Http::fake(['*' => Http::response(['error' => 'Siparis bulunamadi'], 404)]);
+
+        $page = Livewire::test(SimBalance::class)->set('code', '1234567');
+        for ($i = 0; $i < SimBalanceLookupService::PER_MINUTE; $i++) {
+            $page->call('check')->assertSee(__('messages.sim_public_not_found'));
+        }
+        $page->call('check')->assertSee(__('messages.sim_public_too_many'));
+        Http::assertSentCount(SimBalanceLookupService::PER_MINUTE);
+    }
+
+    public function test_data_is_shown_in_gb_or_mb(): void
+    {
+        $this->assertSame('20 GB', SimBalanceLookupService::formatData(20480));
+        $this->assertSame('1.5 GB', SimBalanceLookupService::formatData(1536));
+        $this->assertSame('512 MB', SimBalanceLookupService::formatData(512));
+        $this->assertSame('0 MB', SimBalanceLookupService::formatData(0));
     }
 
     public function test_login_and_rates_pages_link_to_the_public_balance_page(): void

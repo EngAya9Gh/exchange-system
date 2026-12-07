@@ -62,8 +62,9 @@ return [
     ],
 
     'sim' => [
-        // Supplier page that shows the remaining data/days of a SIM (by query code or last 6-7 ICCID digits)
-        'balance_check_url' => env('SIM_BALANCE_CHECK_URL', 'https://esimqrcode.web.app/query'),
+        // Remaining data/days of a SIM (by query code, order number or last 6-7 ICCID digits). Asked by OUR server
+        // (SimBalanceLookupService): the public page never shows or loads it, so no visitor sees who answers.
+        'balance_api_url' => env('SIM_BALANCE_API_URL', 'https://esimqrcode.web.app/api/esim/query'),
         // WhatsApp number for "buy a package" on the public balance page (same as on receipts)
         'support_whatsapp' => env('SIM_SUPPORT_WHATSAPP', '905392065497'),
     ],

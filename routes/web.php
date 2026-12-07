@@ -59,9 +59,12 @@ Route::group([
         return Route::post('/livewire-e92fe52f/update', $handle);
     });
 
+    // Our balance at the bill provider: our main admin only (it was open to visitors)
     Route::get('fatura-test-balance', function (\App\Services\FaturaApiService $api) {
+        abort_unless((bool) auth()->user()?->hasRole('Super Admin'), 403);
+
         return response()->json($api->getDeposit());
-    });
+    })->middleware('auth');
 
     // Public Promotional Rates Page
     Route::get('rates', \App\Livewire\Public\ExchangeRates::class)->name('rates.public');
@@ -205,26 +208,14 @@ Route::get('/force-logout', function () {
     return redirect($loginUrl);
 })->name('force-logout');
 
+// Registers the bot's webhook with its secret (TelegramWebhookGuard). Our main admin only: it was open to anyone.
 Route::get('/setup-telegram-webhook', function (\Illuminate\Http\Request $request) {
-    // Points to the standalone PHP file that bypasses ALL Laravel middleware
-    $url = url('/telegram-webhook.php');
-    
-    // If ?laravel=1 is passed, use the Laravel route instead
-    if ($request->has('laravel')) {
-        $url = url('/webhook/telegram');
-    }
-    
-    $token = config('services.telegram.bot_token', env('TELEGRAM_BOT_TOKEN'));
-    
-    if (empty($token)) {
-        return "Telegram Bot Token is missing in .env!";
-    }
-    
-    $response = \Illuminate\Support\Facades\Http::get("https://api.telegram.org/bot{$token}/setWebhook", [
-        'url' => $url,
-    ]);
-    
-    return array_merge($response->json(), ['webhook_url' => $url]);
-});
+    abort_unless((bool) $request->user()?->hasRole('Super Admin'), 403);
+
+    // The standalone file that bypasses all Laravel middleware; ?laravel=1 for the Laravel route instead
+    $url = url($request->has('laravel') ? '/webhook/telegram' : '/telegram-webhook.php');
+
+    return \App\Support\TelegramWebhookGuard::register($url);
+})->middleware('auth');
 
 require __DIR__.'/auth.php';

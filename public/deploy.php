@@ -1,21 +1,33 @@
 <?php
 
-// A secret token to secure the webhook
-$secret = 'vcmoneytransfer_secure_webhook_12345';
+/*
+ * GitHub push → deployment. The secret is NOT in the code (the code was readable by anyone on GitHub, 2026-12-07):
+ * it is DEPLOY_WEBHOOK_SECRET in the server's .env, and the same value is set in GitHub → Settings → Webhooks.
+ * Without it, nothing is deployed from here.
+ */
 
-// Check if the secret matches the one sent by GitHub
+$secret = '';
+foreach (@file(__DIR__ . '/../.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+    if (preg_match('/^\s*DEPLOY_WEBHOOK_SECRET\s*=\s*["\']?([^"\'\s#]+)/', $line, $match)) {
+        $secret = $match[1];
+    }
+}
+
+if (strlen($secret) < 20) {
+    http_response_code(403);
+    die('Forbidden');
+}
+
 $signature = $_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? '';
 
-if (!$signature) {
-    // Alternatively check a query parameter if manually triggered: ?token=xxx
-    if (isset($_GET['token']) && $_GET['token'] === $secret) {
-        // Continue
-    } else {
+if ($signature === '') {
+    // Started by hand: ?token=<the same secret>
+    if (!isset($_GET['token']) || !is_string($_GET['token']) || !hash_equals($secret, $_GET['token'])) {
         http_response_code(403);
         die('Forbidden');
     }
 } else {
-    // Validate GitHub signature
+    // GitHub's signature over the payload
     $payload = file_get_contents('php://input');
     $hash = 'sha256=' . hash_hmac('sha256', $payload, $secret, false);
     if (!hash_equals($hash, $signature)) {
@@ -27,5 +39,4 @@ if (!$signature) {
 // Execute the deployment script in the background to prevent GitHub timeout
 shell_exec('cd .. && nohup bash deploy.sh > deploy.log 2>&1 &');
 
-// Output a success message immediately
 echo "Deployment started in the background.";
