@@ -58,7 +58,27 @@ class PaymentReceivedNotification extends Notification
             'amount' => $this->amount,
             'method' => $this->method,
             'notes' => $this->notes,
-            'message' => 'تم استلام دفعة بقيمة ' . number_format($this->amount, 2) . ' عبر ' . $this->method,
+            'title' => __('messages.payment_received_title'),
+            'message' => __('messages.payment_received_message', [
+                'amount' => number_format((float) $this->amount, 2),
+                'method' => $this->methodName(),
+            ]),
         ];
+    }
+
+    /** The way the customer knows it («شام كاش», not "sham_cash"); a method an agency named itself stays as is */
+    protected function methodName(): string
+    {
+        $key = [
+            'cash' => 'messages.cash',
+            'bank_transfer' => 'messages.bank_transfer',
+            'sham' => 'messages.method_sham',
+            'sham_cash' => 'messages.method_sham',
+            'uption' => 'messages.method_uption',
+            'twasul' => 'messages.method_twasul',
+            'orbit' => 'messages.method_orbit',
+        ][(string) $this->method] ?? null;
+
+        return $key ? __($key) : (string) $this->method;
     }
 }

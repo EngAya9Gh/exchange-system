@@ -860,9 +860,8 @@
                                         <div>
                                             <label
                                                 class="block text-sm font-bold text-slate-500 mb-2 uppercase tracking-wider">{{ __('messages.recipient_phone') }}</label>
-                                            <input wire:model="recipient_phone" type="text"
-                                                class="w-full bg-white border-none text-slate-800 font-bold rounded-xl focus:ring-2 focus:ring-primary-500 px-4 py-3.5 shadow-sm transition"
-                                                required placeholder="05xxxxxxxx">
+                                            <x-recipient-phone-input required
+                                                class="w-full bg-white border-none text-slate-800 font-bold rounded-xl focus:ring-2 focus:ring-primary-500 px-4 py-3.5 shadow-sm transition" />
                                             @error('recipient_phone') <span
                                                 class="text-xs text-rose-500 font-bold mt-1 block">{{ $message }}</span>
                                             @enderror

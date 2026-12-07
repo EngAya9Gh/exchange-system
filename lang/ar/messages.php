@@ -1163,4 +1163,10 @@ return [
     'push_none_me' => 'لا يوجد جهاز مفعّل على حسابك بعد. شريط «تفعيل الإشعارات» يظهر أسفل الصفحة على الجهاز نفسه.',
     'push_too_fast' => 'أُرسل إشعار للتو، والإرسال التالي متاح بعد دقيقتين.',
 
+    // «هاتف المستفيد» of a Vodafone Cash transfer: 11 digits (2026-12-07)
+    'recipient_phone_hint' => '11 رقماً، مثل 01012345678',
+    'recipient_phone_11_digits' => 'رقم هاتف المستفيد 11 رقماً بالضبط، مثل 01012345678',
+    'payment_received_title' => 'تم استلام دفعة',
+    'payment_received_message' => 'تم استلام دفعة بقيمة :amount عبر :method',
+
 ];

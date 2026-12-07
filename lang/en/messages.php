@@ -1163,4 +1163,10 @@ return [
     'push_none_me' => 'No device has notifications on for your account yet. The «Turn on notifications» bar shows at the bottom of the page on that device.',
     'push_too_fast' => 'A notification was just sent; the next one can be sent in two minutes.',
 
+    // «هاتف المستفيد» of a Vodafone Cash transfer: 11 digits (2026-12-07)
+    'recipient_phone_hint' => '11 digits, e.g. 01012345678',
+    'recipient_phone_11_digits' => 'The recipient phone is exactly 11 digits, e.g. 01012345678',
+    'payment_received_title' => 'Payment received',
+    'payment_received_message' => 'A payment of :amount was received via :method',
+
 ];

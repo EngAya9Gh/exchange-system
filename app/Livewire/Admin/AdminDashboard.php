@@ -271,16 +271,18 @@ class AdminDashboard extends Component
     // Submit a manual transfer
     public function submitManualTransfer(): void
     {
+        $this->recipient_phone = \App\Support\RecipientPhone::normalize($this->recipient_phone);
+
         $this->validate([
             'recipient_name' => 'required|string|max:255',
-            'recipient_phone' => 'required|string|max:20',
+            'recipient_phone' => ['required', 'string', \App\Support\RecipientPhone::RULE],
             'destination' => 'required|string|max:255',
             'address' => 'nullable|string',
             'notes' => 'nullable|string',
             'amount' => 'required|numeric|min:10',
             'source_currency' => 'required|string|in:TRY,USD,EUR',
             'target_currency' => 'required|string|in:EGP,TRY',
-        ]);
+        ], ['recipient_phone.regex' => __('messages.recipient_phone_11_digits')]);
 
         $user = auth()->user();
         $totalToPay = $this->amount + $this->commission;

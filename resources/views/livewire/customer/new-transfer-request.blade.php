@@ -49,9 +49,8 @@
                 <div>
                     <label for="recipient_phone"
                         class="block text-sm font-bold text-slate-700 mb-2">{{ __('messages.recipient_phone_number') }}</label>
-                    <input wire:model="recipient_phone" id="recipient_phone" type="text"
-                        class="w-full bg-white border-none text-slate-800 font-semibold rounded-xl focus:ring-2 focus:ring-primary-500 px-4 py-3.5 shadow-sm transition"
-                        placeholder="+20..." required />
+                    <x-recipient-phone-input id="recipient_phone" required
+                        class="w-full bg-white border-none text-slate-800 font-semibold rounded-xl focus:ring-2 focus:ring-primary-500 px-4 py-3.5 shadow-sm transition" />
                     <x-input-error :messages="$errors->get('recipient_phone')" class="mt-2 text-rose-500 text-xs" />
                 </div>
 

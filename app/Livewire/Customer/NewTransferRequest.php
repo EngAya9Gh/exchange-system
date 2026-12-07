@@ -116,9 +116,11 @@ class NewTransferRequest extends Component
             return;
         }
 
+        $this->recipient_phone = \App\Support\RecipientPhone::normalize($this->recipient_phone);
+
         $this->validate([
             'recipient_name' => 'required|string|max:255',
-            'recipient_phone' => 'required|string|max:20',
+            'recipient_phone' => ['required', 'string', \App\Support\RecipientPhone::RULE],
             'destination' => 'required|string|max:255',
             'address' => 'nullable|string',
             'notes' => 'nullable|string',
@@ -127,6 +129,7 @@ class NewTransferRequest extends Component
         ], [
             'recipient_name.required' => 'يرجى إدخال اسم المستفيد.',
             'recipient_phone.required' => 'يرجى إدخال رقم هاتف المستفيد.',
+            'recipient_phone.regex' => __('messages.recipient_phone_11_digits'),
             'amount.min' => 'يجب ألا يقل مبلغ التحويل عن 10.',
         ]);
 

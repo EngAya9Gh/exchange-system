@@ -1162,4 +1162,10 @@ return [
     'push_none_me' => 'Hesabınızda bildirimleri açık bir cihaz henüz yok. «Bildirimleri aç» çubuğu o cihazda sayfanın altında görünür.',
     'push_too_fast' => 'Az önce bir bildirim gönderildi; sonraki gönderim iki dakika sonra yapılabilir.',
 
+    // «هاتف المستفيد» of a Vodafone Cash transfer: 11 digits (2026-12-07)
+    'recipient_phone_hint' => '11 hane, örn. 01012345678',
+    'recipient_phone_11_digits' => 'Alıcı telefonu tam 11 hanedir, örn. 01012345678',
+    'payment_received_title' => 'Ödeme alındı',
+    'payment_received_message' => ':method ile :amount tutarında ödeme alındı',
+
 ];
