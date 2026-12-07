@@ -41,7 +41,7 @@
                         <td class="px-6 py-4 font-bold text-gray-900">#{{ $req->id }}</td>
                         <td class="px-6 py-4">{{ $req->user->name }}</td>
                         <td class="px-6 py-4">
-                            @if($req->method == 'sham') {{ __('messages.method_sham') }} @elseif($req->method == 'uption') {{ __('messages.method_uption') }} @elseif($req->method == 'twasul') {{ __('messages.method_twasul') }} @else {{ $req->method }} @endif
+                            @if($req->method == 'sham') {{ __('messages.method_sham') }} @elseif($req->method == 'uption') {{ __('messages.method_uption') }} @elseif($req->method == 'twasul') {{ __('messages.method_twasul') }} @elseif($req->method == 'orbit') {{ __('messages.method_orbit') }} @else {{ $req->method }} @endif
                         </td>
                         <td class="px-6 py-4 font-bold text-green-600">{{ number_format($req->amount, 2) }} TRY</td>
                         <td class="px-6 py-4" dir="ltr">{{ $req->created_at->format('Y-m-d H:i') }}</td>

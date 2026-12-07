@@ -33,10 +33,11 @@ class DepositFunds extends Component
             'logo' => 'uption.png',
             'details' => "TR61 0006 4000 0011 0092 9912 59\nABDULKADER ALABD",
         ],
-        'twasul' => [
-            'name' => 'تواصل',
-            'logo' => 'twasul.jpeg',
-            'details' => "رقم الصندوق هو. 1174",
+        // Instead of «تواصل» (2026-12-07); old requests keep the key twasul and still read «تواصل»
+        'orbit' => [
+            'name' => 'أوربت للاعتمادات المالية',
+            'logo' => 'orbit.png',
+            'details' => "باسم الهنداوي\nالرقم: 1922",
         ],
     ];
 
@@ -93,7 +94,7 @@ class DepositFunds extends Component
         $req = DepositRequest::create([
             'user_id' => auth()->id(),
             'agency_id' => $agency?->id,
-            // Our methods keep their key (sham/uption/twasul); an agency's method is kept by its name
+            // Our methods keep their key (sham/uption/orbit, formerly twasul); an agency's method is kept by its name
             'amount' => $this->amount,
             'method' => $agency ? $methodName : $this->method,
             'receipt_image' => null,

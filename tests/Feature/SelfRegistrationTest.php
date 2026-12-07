@@ -69,11 +69,13 @@ class SelfRegistrationTest extends TestCase
         putenv('ROUTING_LOCALE');
     }
 
-    protected function register(string $email = 'Visitor.One@Gmail.com', string $password = 'secret-123', ?string $confirm = null)
+    protected function register(string $email = 'Visitor.One@Gmail.com', string $password = 'secret-123', ?string $confirm = null, ?string $phone = null, string $country = '90')
     {
         return Volt::test('pages.auth.register')
             ->set('name', 'Visitor')
             ->set('email', $email)
+            ->set('phone_country', $country)
+            ->set('phone', $phone ?? '5' . str_pad((string) (crc32(strtolower($email)) % 1000000000), 9, '0', STR_PAD_LEFT))
             ->set('password', $password)
             ->set('password_confirmation', $confirm ?? $password)
             ->call('register');
@@ -134,6 +136,42 @@ class SelfRegistrationTest extends TestCase
         $this->register(password: 'short', confirm: 'short')->assertHasErrors('password');
         $this->assertGuest();
         $this->assertSame(0, User::where('view_only', true)->count());
+    }
+
+    /** «حقل اجباري للرقم مع رمز الدولة» (2026-12-07): kept as +<code><number>, whatever way it is typed */
+    public function test_the_phone_is_required_with_its_country_code(): void
+    {
+        $this->get('/register')->assertOk()->assertSee(__('messages.register_phone'))->assertSee('+963')->assertSee('+90');
+
+        $this->register(phone: '')->assertHasErrors('phone');
+        $this->register(phone: '12345')->assertHasErrors('phone');
+        $this->register(phone: '4551234567')->assertHasErrors('phone'); // a Turkish mobile starts with 5
+        $this->register(phone: '0933 123 456')->assertHasErrors('phone'); // a Syrian number under +90
+        $this->assertSame(0, User::where('view_only', true)->count());
+
+        $typed = [
+            ['a@gmail.com', '90', '0555 123 45 67', '+905551234567'],
+            ['b@gmail.com', '90', '٥٥٥١٢٣٤٥٦٨', '+905551234568'],       // Arabic digits
+            ['c@gmail.com', '90', '905551234569', '+905551234569'],      // its code typed too, without +
+            ['d@gmail.com', '963', '0933 123 456', '+963933123456'],
+            ['e@gmail.com', '90', '+49 151 1234 5678', '+4915112345678'], // a full number with +: taken as is
+        ];
+        foreach ($typed as $i => [$email, $country, $phone, $kept]) {
+            RateLimiter::clear('register:127.0.0.1');
+            $this->register($email, phone: $phone, country: $country)->assertHasNoErrors();
+            auth()->logout();
+            $this->assertSame($kept, User::where('email', $email)->value('phone'), $phone);
+        }
+
+        // One number, one account: written the old way (05…) on another account too
+        User::factory()->create(['phone' => '05321112233']);
+        RateLimiter::clear('register:127.0.0.1');
+        $this->register('f@gmail.com', phone: '+90 532 111 22 33')->assertHasErrors('phone')->assertSee(__('messages.register_phone_taken'));
+        $this->register('g@gmail.com', phone: '555 123 45 67')->assertHasErrors('phone');
+
+        // Our team sees it in the notice
+        Notification::assertSentTo($this->admin, NewViewOnlyAccountNotification::class,
+            fn ($n) => str_contains($n->toArray($this->admin)['message'], '+905551234567'));
     }
 
     public function test_one_connection_opens_a_few_accounts_at_most(): void

@@ -324,7 +324,7 @@
                                     <option value="bank_transfer">{{ __('messages.bank_transfer') }}</option>
                                     <option value="sham_cash">{{ __('messages.method_sham') }}</option>
                                     <option value="uption">{{ __('messages.method_uption') }}</option>
-                                    <option value="twasul">{{ __('messages.method_twasul') }}</option>
+                                    <option value="orbit">{{ __('messages.method_orbit') }}</option>
                                 </select>
                                 @error('paymentMethod') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                             </div>

@@ -32,6 +32,7 @@ class Agency extends Model
         'sham' => ['name' => 'شام كاش', 'logo' => 'sham.jpg'],
         'uption' => ['name' => 'بنك ايش', 'logo' => 'uption.png'],
         'twasul' => ['name' => 'تواصل', 'logo' => 'twasul.jpeg'],
+        'orbit' => ['name' => 'أوربت للاعتمادات المالية', 'logo' => 'orbit.png'],
     ];
 
     protected static function booted(): void
