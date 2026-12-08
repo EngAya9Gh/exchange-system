@@ -209,7 +209,7 @@ class AgenciesManager extends Component
         $this->logo = null;
     }
 
-    /** Disabled: the owner and his users cannot log in or order (they are shown the agency's number); nothing is deleted. */
+    /** Disabled: its users cannot log in or order (they are shown the agency's number) and «لوحة الوكالة» stops; the owner's own account works (2026-12-08). Nothing is deleted. */
     public function toggleActive(int $id): void
     {
         $this->authorizeManage();

@@ -643,7 +643,7 @@ return [
     'agency_owner_cannot_delete' => '":name" owns the agency ":agency", so the account cannot be deleted while it does: the agency\'s users buy through it and its balance is the agency\'s money. The agency can be disabled in «Agencies» instead, or given another owner there first and the account deleted afterwards.',
     'agency_owner_is' => 'Owner: :name (:username)',
     'agency_no_owner' => 'No owner set yet',
-    'agency_active_hint' => 'When disabled, the owner and his users cannot log in or order, and are shown the agency\'s number to contact. Nothing is deleted.',
+    'agency_active_hint' => 'When disabled, the agency\'s users cannot log in or order and are shown the agency\'s number to contact, and the agency panel stops. The owner\'s own account keeps working as usual. Nothing is deleted.',
     'agency_panel' => 'Agency panel',
     'agency_panel_desc' => 'Your agency\'s users and their orders, balance requests, and the agency\'s name, logo and colors.',
     'agency_pending_deposits' => ':count balance request(s) awaiting approval',
@@ -1194,5 +1194,10 @@ return [
     'wa_group_test_ok' => 'The test message reached the group ✅',
     'wa_group_test_failed' => 'The test message did not arrive. Wakeel\'s reason: :reason',
     'wa_group_session_hint' => 'The WhatsApp session at Wakeel is disconnected; scanning the QR code in the Wakeel panel brings it back.',
+
+    // An agency stopped by the admin (2026-12-08): its users and its panel stop, the owner's own account works
+    'agency_stopped_badge' => 'Stopped',
+    'agency_panel_stopped_title' => 'The agency is stopped for now',
+    'agency_panel_stopped_body' => 'The agency\'s users cannot log in or order until the administration enables it again. Your own account works as usual, and nothing of the agency is deleted.',
 
 ];

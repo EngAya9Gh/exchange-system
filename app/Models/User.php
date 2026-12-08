@@ -219,13 +219,18 @@ class User extends Authenticatable
     }
 
     /**
-     * Can use the site and the API: an active account whose agency (if any) is enabled.
-     * A disabled agency blocks its owner and all its users until the admin enables it again.
+     * Can use the site and the API: an active account, and for an agency's user an enabled agency.
+     * A stopped agency stops its users (and «لوحة الوكالة») until the admin enables it again; its owner keeps
+     * using his own account as our customer (2026-12-08).
      */
     public function isAvailable(): bool
     {
         // is_active defaults to true in the database (a freshly created model may not carry it yet)
-        return (bool) ($this->is_active ?? true) && (!$this->agency_id || (bool) ($this->agency?->is_active ?? true));
+        if (!(bool) ($this->is_active ?? true)) {
+            return false;
+        }
+
+        return !$this->isAgencyMember() || (bool) ($this->agency?->is_active ?? true);
     }
 
     /**
@@ -237,10 +242,10 @@ class User extends Authenticatable
         return (bool) ($this->view_only ?? false);
     }
 
-    /** What a blocked account is told: contact its agency, or us — never «موقوف» */
+    /** What a blocked account is told: an agency's user, his agency; anyone else (an agency owner too), us — never «موقوف» */
     public function unavailableMessage(): string
     {
-        return $this->agency ? $this->agency->unavailableMessage() : __('messages.account_unavailable');
+        return $this->isAgencyMember() ? $this->agency->unavailableMessage() : __('messages.account_unavailable');
     }
 
     /** «وكالة»: the wholesaler brand this account sees instead of ours (null = ours) */

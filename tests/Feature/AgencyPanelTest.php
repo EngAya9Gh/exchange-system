@@ -230,26 +230,59 @@ class AgencyPanelTest extends TestCase
         $this->json('GET', '/api/v1/balance', [], ['Authorization' => 'Bearer ' . $key])->assertStatus(401);
     }
 
-    public function test_disabling_the_agency_blocks_the_owner_and_his_users(): void
+    /** Stopping the agency (2026-12-08): its users and its panel stop; the owner keeps using his own account */
+    public function test_disabling_the_agency_stops_its_users_and_panel_but_not_the_owner(): void
     {
         $member = $this->member(['password' => bcrypt('secret123')]);
+        $this->owner->forceFill(['password' => bcrypt('owner123')])->save();
         $this->agency->update(['is_active' => false]);
 
-        // Login refused with the agency's contact, never «موقوف»
+        // His users: login refused with the agency's contact, never «موقوف»
         $this->post('/login', ['username' => 'shopa', 'password' => 'secret123'])
             ->assertSessionHasErrors(['username' => $this->agency->unavailableMessage()]);
         $this->assertGuest();
         $this->assertStringNotContainsString('موقوف', $this->agency->unavailableMessage());
         $this->assertStringContainsString('+905551112233', $this->agency->unavailableMessage());
 
-        // Someone already logged in is signed out at the next page
-        $this->actingAs($this->owner)->get('/ar/apps')->assertRedirect(route('login', ['a' => 'mohammed'])); // on his agency's page
+        // One already logged in is signed out at the next page, on his agency's page
+        $this->actingAs($member->fresh())->get('/ar/sims')->assertRedirect(route('login', ['a' => 'mohammed']));
         $this->assertGuest();
 
         // And cannot be charged for an order
         $package = SimPackage::where('supplier_code', 'FİZİKSEL Turkiye_5gb_30gun')->firstOrFail();
-        $this->expectException(\App\Exceptions\SimOrderException::class);
-        app(SimOrderService::class)->placeOrder($member->fresh(), $package->id, '5051234567');
+        try {
+            app(SimOrderService::class)->placeOrder($member->fresh(), $package->id, '5051234567');
+            $this->fail('A stopped agency\'s user placed an order');
+        } catch (\App\Exceptions\SimOrderException) {
+        }
+
+        // The owner signs in and orders for himself as before
+        $this->post('/login', ['username' => 'mohammed', 'password' => 'owner123'])->assertRedirect(route('apps', absolute: false));
+        $this->assertTrue($this->owner->fresh()->isAvailable());
+        $this->get('/ar/apps')->assertOk()->assertSee(__('messages.agency_stopped_badge'));
+        $order = app(SimOrderService::class)->placeOrder($this->owner->fresh(), $package->id, '5051234567');
+        $this->assertSame($this->owner->id, $order->user_id);
+
+        // His panel says the agency is stopped, and nothing in it can be changed
+        Livewire::actingAs($this->owner->fresh())->test(MyUsers::class)
+            ->assertSee(__('messages.agency_panel_stopped_title'))
+            ->assertDontSee(__('messages.agency_add_user'));
+        Livewire::actingAs($this->owner->fresh())->test(MyUsers::class)->call('openApi', $member->id)->assertForbidden();
+
+        // Enabled again: everything is back
+        $this->agency->update(['is_active' => true]);
+        $this->assertTrue($member->fresh()->isAvailable());
+        Livewire::actingAs($this->owner->fresh())->test(MyUsers::class)
+            ->assertDontSee(__('messages.agency_panel_stopped_title'))->assertSee(__('messages.agency_add_user'));
+    }
+
+    /** An owner whose own account is deactivated is told to contact us, not his own agency's number */
+    public function test_a_deactivated_owner_is_sent_to_us(): void
+    {
+        $this->owner->forceFill(['is_active' => false])->save();
+
+        $this->assertFalse($this->owner->fresh()->isAvailable());
+        $this->assertSame(__('messages.account_unavailable'), $this->owner->fresh()->unavailableMessage());
     }
 
     public function test_admin_sets_the_owner_and_keeps_two_levels(): void

@@ -71,6 +71,9 @@
                         <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-primary-500 to-primary-800 text-white text-4xl flex items-center justify-center shadow-lg mb-5 group-hover:scale-105 transition-transform">🏷️</div>
                         <h2 class="text-2xl sm:text-3xl font-black text-slate-800">{{ __('messages.agency_panel') }}</h2>
                         <p class="text-sm text-slate-500 mt-2">{{ __('messages.agency_panel_desc') }}</p>
+                        @unless($ownedAgency->is_active)
+                            <span class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-50 text-amber-700 px-3 py-1 text-xs font-black">⏸️ {{ __('messages.agency_stopped_badge') }}</span>
+                        @endunless
                         @if($agencyPending)
                             <span class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-rose-50 text-rose-700 px-3 py-1 text-xs font-black">💰 {{ __('messages.agency_pending_deposits', ['count' => $agencyPending]) }}</span>
                         @endif

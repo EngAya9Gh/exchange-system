@@ -91,14 +91,25 @@ class MyUsers extends Component
 
     public function mount(): void
     {
-        $this->agency();
-        $this->loadSettings();
+        if ($this->ownAgency()->is_active) {
+            $this->loadSettings();
+        }
     }
 
-    protected function agency(): Agency
+    /** The agency this account owns, enabled or stopped */
+    protected function ownAgency(): Agency
     {
         $agency = auth()->user()?->ownedAgency;
         abort_unless($agency, 403);
+
+        return $agency;
+    }
+
+    /** Managing it (users, orders, deposits, prices, brand): only while the admin keeps it enabled */
+    protected function agency(): Agency
+    {
+        $agency = $this->ownAgency();
+        abort_unless($agency->is_active, 403);
 
         return $agency;
     }
@@ -493,6 +504,12 @@ class MyUsers extends Component
 
     public function render()
     {
+        // Stopped by the admin: its users cannot sign in, and the panel says so (the owner's own account works)
+        $stopped = $this->ownAgency();
+        if (!$stopped->is_active) {
+            return view('livewire.agency.stopped', ['agency' => $stopped])->layout('layouts.app');
+        }
+
         $agency = $this->agency();
         if (!in_array($this->tab, self::TABS, true)) {
             $this->tab = 'users';

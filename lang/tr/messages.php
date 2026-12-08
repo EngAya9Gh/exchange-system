@@ -642,7 +642,7 @@ return [
     'agency_owner_cannot_delete' => '«:name», «:agency» bayiliğinin sahibi; sahibi olduğu sürece hesabı silinemez: bayiliğin kullanıcıları onun üzerinden alım yapar ve bakiyesi bayiliğin bakiyesidir. Silmek yerine bayilik «Bayilikler» bölümünden devre dışı bırakılabilir ya da önce orada sahibi değiştirilip ardından hesap silinebilir.',
     'agency_owner_is' => 'Sahibi: :name (:username)',
     'agency_no_owner' => 'Bayilik sahibi henüz belirlenmedi',
-    'agency_active_hint' => 'Pasif yapılınca bayi ve kullanıcıları giriş yapamaz ve sipariş veremez; iletişim için bayilik numarası gösterilir. Hiçbir şey silinmez.',
+    'agency_active_hint' => 'Pasif yapılınca bayiliğin kullanıcıları giriş yapamaz ve sipariş veremez, iletişim için bayilik numarası gösterilir ve bayilik paneli durur. Bayilik sahibinin kendi hesabı her zamanki gibi çalışır. Hiçbir şey silinmez.',
     'agency_panel' => 'Bayilik Paneli',
     'agency_panel_desc' => 'Bayilik kullanıcıları ve siparişleri, bakiye yükleme talepleri, bayilik adı, logosu ve renkleri.',
     'agency_pending_deposits' => ':count yükleme talebi onay bekliyor',
@@ -1193,5 +1193,10 @@ return [
     'wa_group_test_ok' => 'Deneme mesajı gruba ulaştı ✅',
     'wa_group_test_failed' => 'Deneme mesajı ulaşmadı. Wakeel\'in nedeni: :reason',
     'wa_group_session_hint' => 'Wakeel\'deki WhatsApp oturumu kopmuş; Wakeel panelinden QR kod okutulunca geri gelir.',
+
+    // An agency stopped by the admin (2026-12-08): its users and its panel stop, the owner's own account works
+    'agency_stopped_badge' => 'Durduruldu',
+    'agency_panel_stopped_title' => 'Bayilik şu an durduruldu',
+    'agency_panel_stopped_body' => 'Bayiliğin kullanıcıları, yönetim yeniden etkinleştirene kadar giriş yapamaz ve sipariş veremez. Hesabınız her zamanki gibi çalışır ve bayilikten hiçbir şey silinmez.',
 
 ];
