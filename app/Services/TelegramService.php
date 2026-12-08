@@ -61,7 +61,8 @@ class TelegramService
     public function sendToWhatsAppGroup(string $text): void
     {
         $waApiKey = config('whatsapp.providers.wakeel.api_key');
-        $waGroupId = config('whatsapp.providers.wakeel.group_id');
+        // Vodafone Cash transfers group: «كروبات واتساب» in the admin panel, else .env
+        $waGroupId = \App\Services\WhatsApp\WhatsAppGroups::id(\App\Services\WhatsApp\WhatsAppGroups::TRANSFERS);
         
         if (empty($waApiKey) || empty($waGroupId)) {
             return;

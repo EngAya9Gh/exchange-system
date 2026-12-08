@@ -121,6 +121,16 @@
                     </svg>
                     {{ __('messages.push_broadcast_menu') }}
                 </button>
+                {{-- «كروبات واتساب»: the transfers and package orders groups, changed here instead of .env --}}
+                <button wire:click="$set('activeTab', 'whatsapp_groups')"
+                    class="w-full flex items-center px-4 py-3.5 rounded-2xl transition-all {{ $activeTab === 'whatsapp_groups' ? 'bg-primary-50 text-primary-600 font-bold' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 font-semibold' }}">
+                    <svg class="w-5 h-5 ml-4 {{ $activeTab === 'whatsapp_groups' ? 'text-primary-600' : 'text-slate-400' }}"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z"></path>
+                    </svg>
+                    {{ __('messages.wa_groups_menu') }}
+                </button>
             @endrole
             @can('manage_commissions')
                 <!-- Transfer Commissions -->
@@ -335,6 +345,7 @@
                         @if($activeTab === 'agencies') <span class="text-primary-600 ml-2">{{ __('messages.agencies_title') }}</span> @endif
                         @if($activeTab === 'role_settings') <span class="text-primary-600 ml-2">{{ __('messages.roles_and_permissions') }}</span> @endif
                         @if($activeTab === 'push_broadcast') <span class="text-primary-600 ml-2">{{ __('messages.push_broadcast_menu') }}</span> @endif
+                        @if($activeTab === 'whatsapp_groups') <span class="text-primary-600 ml-2">{{ __('messages.wa_groups_menu') }}</span> @endif
                         @if($activeTab === 'commissions') <span
                         class="text-primary-600 ml-2">{{ __('messages.commissions') }}</span> @endif
                         @if($activeTab === 'deposit_requests') <span class="text-primary-600 ml-2">{{ __('messages.deposit_requests_title') }}</span> @endif
@@ -461,6 +472,7 @@
                     @if($activeTab === 'bill_payments_history') <span class="text-primary-600">سجل الفواتير</span> @endif
                     @if($activeTab === 'api_settings') <span class="text-primary-600">إعدادات الـ API</span> @endif
                     @if($activeTab === 'push_broadcast') <span class="text-primary-600">{{ __('messages.push_broadcast_menu') }}</span> @endif
+                    @if($activeTab === 'whatsapp_groups') <span class="text-primary-600">{{ __('messages.wa_groups_menu') }}</span> @endif
                     @if($activeTab === 'sim_buy') <span class="text-primary-600">{{ __('messages.sim_buy_package') }}</span> @endif
                     @if($activeTab === 'sim_orders') <span class="text-primary-600">{{ __('messages.sim_orders') }}</span> @endif
                     @if($activeTab === 'sim_packages') <span class="text-primary-600">{{ __('messages.sim_manage_packages') }}</span> @endif
@@ -1443,6 +1455,13 @@
         @if ($activeTab === 'push_broadcast')
             @role('Super Admin')
                 <livewire:admin.push-broadcast />
+            @endrole
+        @endif
+
+        {{-- «كروبات واتساب» --}}
+        @if ($activeTab === 'whatsapp_groups')
+            @role('Super Admin')
+                <livewire:admin.whats-app-groups-settings />
             @endrole
         @endif
 

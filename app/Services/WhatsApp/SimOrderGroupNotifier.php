@@ -34,7 +34,8 @@ class SimOrderGroupNotifier
 
     protected function post(string $message, SimOrder|string $context): bool
     {
-        $groupId = (string) config('whatsapp.providers.wakeel.sim_group_id');
+        // «كروبات واتساب» in the admin panel, else .env
+        $groupId = WhatsAppGroups::id(WhatsAppGroups::SIMS);
 
         if ($groupId === '' || empty(config('whatsapp.providers.wakeel.api_key'))) {
             $what = $context instanceof SimOrder ? 'order ' . $context->order_number : $context;
