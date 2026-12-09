@@ -72,7 +72,7 @@ return [
         // (SimBalanceLookupService): the public page never shows or loads it, so no visitor sees who answers.
         'balance_api_url' => env('SIM_BALANCE_API_URL', 'https://esimqrcode.web.app/api/esim/query'),
         // WhatsApp number for "buy a package" on the public balance page (same as on receipts)
-        'support_whatsapp' => env('SIM_SUPPORT_WHATSAPP', '905392065497'),
+        'support_whatsapp' => env('SIM_SUPPORT_WHATSAPP', '905825516071'),
     ],
 
 ];

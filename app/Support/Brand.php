@@ -19,7 +19,7 @@ class Brand
 {
     public const COOKIE = 'agency';
     public const DEFAULT_NAME = 'Teacher VC';
-    public const DEFAULT_WHATSAPP = '905392065497';
+    public const DEFAULT_WHATSAPP = '905825516071';
 
     protected static array $bySlug = [];
 

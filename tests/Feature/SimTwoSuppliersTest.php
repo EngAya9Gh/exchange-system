@@ -52,8 +52,10 @@ class SimTwoSuppliersTest extends TestCase
         $this->customer->assignRole('Customer');
 
         config([
-            'services.kontor.dealer_code' => '5392065499', 'services.kontor.password' => 'k-secret',
-            'services.telekomtl.dealer_code' => '5392065497', 'services.telekomtl.password' => 't-secret',
+            'services.kontor.dealer_code' => '5392065499',
+            'services.kontor.password' => 'k-secret',
+            'services.telekomtl.dealer_code' => '5825516071',
+            'services.telekomtl.password' => 't-secret',
             'whatsapp.providers.wakeel.api_key' => 'test-key',
         ]);
 
@@ -89,13 +91,13 @@ class SimTwoSuppliersTest extends TestCase
 
     protected function sends(): \Illuminate\Support\Collection
     {
-        return Http::recorded(fn (Request $r) => str_contains($r->url(), 'tl_servis.php'))
-            ->map(fn ($pair) => [str_contains($pair[0]->url(), 'telekomtl') ? 'telekomtl' : 'kontor86', $pair[0]]);
+        return Http::recorded(fn(Request $r) => str_contains($r->url(), 'tl_servis.php'))
+            ->map(fn($pair) => [str_contains($pair[0]->url(), 'telekomtl') ? 'telekomtl' : 'kontor86', $pair[0]]);
     }
 
     protected function groupMessage(): string
     {
-        return (string) Http::recorded(fn (Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->last()[0]['message'];
+        return (string) Http::recorded(fn(Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->last()[0]['message'];
     }
 
     public function test_telekomtl_uses_its_own_url_account_and_http(): void
@@ -103,8 +105,8 @@ class SimTwoSuppliersTest extends TestCase
         $api = KontorApiService::for('telekomtl');
         $this->assertSame(['ok' => true, 'balance' => 3960.0, 'error' => null], $api->balance());
 
-        Http::assertSent(fn (Request $r) => str_starts_with($r->url(), 'http://bayi.telekomtl.com/servis/bakiye_kontrol.php')
-            && $r['kod'] === '5392065497' && $r['sifre'] === 't-secret');
+        Http::assertSent(fn(Request $r) => str_starts_with($r->url(), 'http://bayi.telekomtl.com/servis/bakiye_kontrol.php')
+            && $r['kod'] === '5825516071' && $r['sifre'] === 't-secret');
         $this->assertSame('TELEKOMTL_API_PASSWORD', $api->settingKey('API_PASSWORD'));
         $this->assertSame('KONTOR_API_PASSWORD', KontorApiService::for('kontor86')->settingKey('API_PASSWORD')); // unchanged keys
         $this->assertNotSame(KontorApiService::for('kontor86')->balanceCacheKey(), $api->balanceCacheKey());
@@ -113,7 +115,7 @@ class SimTwoSuppliersTest extends TestCase
     public function test_orders_go_to_the_primary_supplier_and_are_checked_there(): void
     {
         $order = app(SimOrderService::class)->placeOrder($this->customer, $this->fiveGb->id, '5051234567');
-        $this->assertSame([['kontor86']], $this->sends()->map(fn ($s) => [$s[0]])->all());
+        $this->assertSame([['kontor86']], $this->sends()->map(fn($s) => [$s[0]])->all());
         $this->assertSame('kontor86', $order->api_supplier);
         $this->assertStringContainsString('🤖 جاري التحميل · kontor86', $this->groupMessage());
 
@@ -122,7 +124,7 @@ class SimTwoSuppliersTest extends TestCase
         $second = app(SimOrderService::class)->placeOrder($this->customer, $this->fiveGb->id, '5051234568');
         [$supplier, $request] = $this->sends()->last();
         $this->assertSame('telekomtl', $supplier);
-        $this->assertSame(['Callback', 'TeleCard', '26240', '5392065497'], [$request['operator'], $request['tip'], $request['kontor'], $request['bayi_kodu']]);
+        $this->assertSame(['Callback', 'TeleCard', '26240', '5825516071'], [$request['operator'], $request['tip'], $request['kontor'], $request['bayi_kodu']]);
         $this->assertSame('telekomtl', $second->api_supplier);
         $this->assertEquals(210, $second->api_cost);
 
@@ -140,7 +142,7 @@ class SimTwoSuppliersTest extends TestCase
 
         $order = app(SimOrderService::class)->placeOrder($this->customer, $this->fiveGb->id, '5051234567');
 
-        $this->assertSame(['kontor86', 'telekomtl'], $this->sends()->map(fn ($s) => $s[0])->all());
+        $this->assertSame(['kontor86', 'telekomtl'], $this->sends()->map(fn($s) => $s[0])->all());
         $this->assertSame(SimOrder::API_PROCESSING, $order->api_status);
         $this->assertSame('telekomtl', $order->api_supplier);
         $this->assertSame(SimOrder::STATUS_COMPLETED, $order->status);
@@ -185,13 +187,13 @@ class SimTwoSuppliersTest extends TestCase
         $this->assertStringContainsString('⏳', $this->groupMessage());
 
         // «🔁 إعادة الإرسال الآن» while both are still empty: tried again, stays on hold, no group message
-        $groupMessages = Http::recorded(fn (Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->count();
+        $groupMessages = Http::recorded(fn(Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->count();
         Livewire::actingAs($this->admin)->test(Orders::class)
             ->assertSee(__('messages.sim_api_state_waiting'))
             ->call('resendWaiting', $waiting->id)
             ->assertSee(__('messages.sim_api_still_waiting', ['number' => $waiting->order_number]));
         $this->assertSame(SimOrder::API_WAITING_BALANCE, $waiting->fresh()->api_status);
-        $this->assertSame($groupMessages, Http::recorded(fn (Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->count());
+        $this->assertSame($groupMessages, Http::recorded(fn(Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->count());
 
         // Topped up: the button sends it (first supplier in line that accepts)
         $this->send['kontor86'] = 'OK|1|Talebiniz İşleme Alınmıştır.|215.00|12000.0000';
@@ -268,7 +270,7 @@ class SimTwoSuppliersTest extends TestCase
         // Credentials of telekomtl are saved under their own keys
         Livewire::actingAs($this->admin)->test(KontorSettings::class)
             ->call('selectSupplier', 'telekomtl')
-            ->assertSet('dealerCode', '5392065497')
+            ->assertSet('dealerCode', '5825516071')
             ->set('password', 'new-pass')
             ->call('save')
             ->assertHasNoErrors()
@@ -316,7 +318,7 @@ class SimTwoSuppliersTest extends TestCase
             'AVRUPA_FİZİKSEL_30gun_5gb' => ['Callback', 'TeleCard', '1233'],
             'AVRUPA_FİZİKSEL_30gun_10gb' => ['Callback', 'TeleCard', '1234'],
             'AVRUPA_FİZİKSEL_30gun_20gb' => ['Callback', 'TeleCard', '12346'],
-        ], $europe->mapWithKeys(fn ($p) => [$p->supplier_code => $p->productKey('telekomtl')])->all());
+        ], $europe->mapWithKeys(fn($p) => [$p->supplier_code => $p->productKey('telekomtl')])->all());
         $this->assertSame(['telekomtl'], $europe->pluck('preferred_supplier')->unique()->values()->all());
 
         // kontor86 stays the primary supplier, but a Europe order goes to telekomtl first
@@ -342,7 +344,7 @@ class SimTwoSuppliersTest extends TestCase
 
         $order = app(SimOrderService::class)->placeOrder($this->customer, $tenGb->id, '5021684186');
 
-        $this->assertSame(['telekomtl', 'kontor86'], $this->sends()->map(fn ($s) => $s[0])->all());
+        $this->assertSame(['telekomtl', 'kontor86'], $this->sends()->map(fn($s) => $s[0])->all());
         $this->assertSame('kontor86', $order->api_supplier);
         $this->assertSame(['Callback', 'eSIM', '45241'], [$this->sends()->last()[1]['operator'], $this->sends()->last()[1]['tip'], $this->sends()->last()[1]['kontor']]);
     }
@@ -392,7 +394,7 @@ class SimTwoSuppliersTest extends TestCase
             'TURKTELEKOM_ESIM_50gb_30gun' => [750, '590', true],
             'TURKTELEKOM_ESIM_50gb_180gun' => [900, '2000', true],
             'TURKTELEKOM_ESIM_100gb_90gun' => [1900, '909090', true],
-        ], $tt->mapWithKeys(fn ($p) => [$p->supplier_code => [(int) $p->price, $p->telekomtl_code, $p->is_active]])->all());
+        ], $tt->mapWithKeys(fn($p) => [$p->supplier_code => [(int) $p->price, $p->telekomtl_code, $p->is_active]])->all());
         foreach ($tt as $package) {
             $this->assertSame(['local', 'esim', 'telekomtl'], [$package->region, $package->sim_type, $package->preferred_supplier]);
             $this->assertFalse($package->isApiReadyFor('kontor86'));
@@ -467,8 +469,16 @@ class SimTwoSuppliersTest extends TestCase
     {
         // Like the teacher's packages: added in the screen, physical, no supplier key
         $manual = SimPackage::create([
-            'region' => 'local', 'sim_type' => 'physical', 'network_name' => 'Tele CARD', 'data_gb' => 30, 'validity_days' => 30,
-            'price' => 550, 'name_ar' => 'الاستاذ', 'name_tr' => 'Hoca', 'is_active' => true, 'sort_order' => 99,
+            'region' => 'local',
+            'sim_type' => 'physical',
+            'network_name' => 'Tele CARD',
+            'data_gb' => 30,
+            'validity_days' => 30,
+            'price' => 550,
+            'name_ar' => 'الاستاذ',
+            'name_tr' => 'Hoca',
+            'is_active' => true,
+            'sort_order' => 99,
         ]);
 
         Livewire::actingAs($this->admin)->test(PackagesManager::class)
@@ -510,8 +520,15 @@ class SimTwoSuppliersTest extends TestCase
     public function test_telekomtl_codes_with_a_dot_can_be_linked(): void
     {
         $esim = SimPackage::create([
-            'region' => 'local', 'sim_type' => 'esim', 'network_name' => 'Turkcell', 'data_gb' => 10, 'validity_days' => 30,
-            'price' => 450, 'name_ar' => 'Turkcell 10', 'name_tr' => 'Turkcell 10', 'is_active' => true,
+            'region' => 'local',
+            'sim_type' => 'esim',
+            'network_name' => 'Turkcell',
+            'data_gb' => 10,
+            'validity_days' => 30,
+            'price' => 450,
+            'name_ar' => 'Turkcell 10',
+            'name_tr' => 'Turkcell 10',
+            'is_active' => true,
         ]);
 
         Livewire::actingAs($this->admin)->test(PackagesManager::class)
@@ -528,7 +545,7 @@ class SimTwoSuppliersTest extends TestCase
     public function test_supplier_lists_have_unique_keys(): void
     {
         foreach (['kontor86', 'telekomtl'] as $supplier) {
-            $keys = collect(SimPackage::supplierProducts($supplier))->map(fn ($p) => $p['tip'] . '|' . $p['code']);
+            $keys = collect(SimPackage::supplierProducts($supplier))->map(fn($p) => $p['tip'] . '|' . $p['code']);
             $this->assertSame($keys->count(), $keys->unique()->count(), $supplier);
             $this->assertNotEmpty($keys);
         }
@@ -543,7 +560,7 @@ class SimTwoSuppliersTest extends TestCase
         $this->assertSame([5, 10, 20, 50, 100], $fast->pluck('data_gb')->all());
         // «Kontor Fiyat Ayarları» → Callback, API column (2026-11-25)
         $this->assertSame(['7036449', '6987918', '2652690', '2285493', '2205285'], $fast->pluck('api_code')->all());
-        $this->assertSame([150, 220, 310, 570, 1070], $fast->pluck('price')->map(fn ($p) => (int) $p)->all()); // owner's prices
+        $this->assertSame([150, 220, 310, 570, 1070], $fast->pluck('price')->map(fn($p) => (int) $p)->all()); // owner's prices
         foreach ($fast as $package) {
             $this->assertTrue($package->is_active);
             $this->assertSame(['Callback', 'TeleCard'], [$package->api_operator, $package->api_tip]);
@@ -588,9 +605,16 @@ class SimTwoSuppliersTest extends TestCase
         // (kontor86 665 / telekomtl 615), both above its 575 ₺ price
         SimPackage::where('is_fast', true)->where('data_gb', 50)->forceDelete();
         $card = $this->teacherPackage(50, 30, 575, [
-            'name_ar' => 'باقة سريعة', 'name_tr' => 'Hızlı paket', 'description_ar' => 'هذا الباقة سريعة جدا', 'network_name' => 'Türk Telekom',
-            'api_operator' => 'Callback', 'api_tip' => 'TeleCard', 'api_code' => '26260',
-            'telekomtl_operator' => 'Callback', 'telekomtl_tip' => 'eSIM', 'telekomtl_code' => '590',
+            'name_ar' => 'باقة سريعة',
+            'name_tr' => 'Hızlı paket',
+            'description_ar' => 'هذا الباقة سريعة جدا',
+            'network_name' => 'Türk Telekom',
+            'api_operator' => 'Callback',
+            'api_tip' => 'TeleCard',
+            'api_code' => '26260',
+            'telekomtl_operator' => 'Callback',
+            'telekomtl_tip' => 'eSIM',
+            'telekomtl_code' => '590',
         ]);
 
         (require database_path('migrations/2026_11_26_000001_add_fast_hizli_packages.php'))->up();
@@ -710,8 +734,16 @@ class SimTwoSuppliersTest extends TestCase
     protected function teacherPackage(int $gb, int $days, float $price, array $extra = []): SimPackage
     {
         return SimPackage::create($extra + [
-            'region' => 'local', 'sim_type' => 'physical', 'data_gb' => $gb, 'validity_days' => $days, 'price' => $price,
-            'name_ar' => 'الاستاذ', 'name_tr' => 'Hoca', 'description_ar' => 'قم بداخل اخر 8ارقام', 'is_active' => true, 'sort_order' => 90,
+            'region' => 'local',
+            'sim_type' => 'physical',
+            'data_gb' => $gb,
+            'validity_days' => $days,
+            'price' => $price,
+            'name_ar' => 'الاستاذ',
+            'name_tr' => 'Hoca',
+            'description_ar' => 'قم بداخل اخر 8ارقام',
+            'is_active' => true,
+            'sort_order' => 90,
         ]);
     }
 
@@ -721,7 +753,7 @@ class SimTwoSuppliersTest extends TestCase
         $five = $this->teacherPackage(5, 30, 100);
         $thirty = $this->teacherPackage(30, 30, 550);
         $hundred = $this->teacherPackage(100, 180, 1700);
-        $before = SimPackage::where('name_ar', '!=', 'الاستاذ')->get()->mapWithKeys(fn ($p) => [$p->id => [$p->productKey('kontor86'), $p->productKey('telekomtl')]]);
+        $before = SimPackage::where('name_ar', '!=', 'الاستاذ')->get()->mapWithKeys(fn($p) => [$p->id => [$p->productKey('kontor86'), $p->productKey('telekomtl')]]);
 
         (require database_path('migrations/2026_11_24_000002_link_unlinked_packages_by_specs.php'))->up();
 
@@ -775,7 +807,7 @@ class SimTwoSuppliersTest extends TestCase
 
         // A network that names another listed product: OnlineKart eSIM 5 GB · 30 days at telekomtl
         $online = $this->teacherPackage(5, 30, 175, ['network_name' => 'onlinekart', 'sim_type' => 'esim']);
-        $this->assertSame(['telekomtl' => '777'], collect($online->suggestedLinks())->map(fn ($p) => $p['code'])->all());
+        $this->assertSame(['telekomtl' => '777'], collect($online->suggestedLinks())->map(fn($p) => $p['code'])->all());
 
         // An eSIM with no known network is ambiguous: never linked on its own
         $esim = $this->teacherPackage(10, 30, 300, ['sim_type' => 'esim']);
@@ -806,7 +838,7 @@ class SimTwoSuppliersTest extends TestCase
 
     public function test_every_package_we_added_before_is_linked_to_a_supplier(): void
     {
-        $unlinked = SimPackage::active()->get()->reject(fn (SimPackage $p) => $p->isApiReady())->pluck('supplier_code')->all();
+        $unlinked = SimPackage::active()->get()->reject(fn(SimPackage $p) => $p->isApiReady())->pluck('supplier_code')->all();
         $this->assertSame([], $unlinked);
         $this->assertSame(36, SimPackage::active()->count()); // incl. the 5 HIZLI (2026-11-26), 6 Turkcell + 2 Vodafone (2026-12-01), TT 25/30 GB lines (2026-12-03)
     }
@@ -835,9 +867,14 @@ class SimTwoSuppliersTest extends TestCase
         // Our own Tele CARD physical packages
         $this->assertSame('115', $this->fiveGb->fresh()->telekomtl_code);
         $this->assertSame([
-            'FİZİKSEL Turkiye_5gb_30gun' => '115', 'FİZİKSEL Turkiye_10gb_30gun' => '175', 'FİZİKSEL Turkiye_20gb_30gun' => '330',
-            'TURKTELEKOM_LINE_25gb_30gun' => '440', 'TURKTELEKOM_LINE_30gb_30gun' => '480',
-            'FİZİKSEL Turkiye_50gb_30gun' => '590', 'FİZİKSEL Turkiye_50gb_180gun' => '2000', 'FİZİKSEL Turkiye_100gb_30gun' => '1600',
+            'FİZİKSEL Turkiye_5gb_30gun' => '115',
+            'FİZİKSEL Turkiye_10gb_30gun' => '175',
+            'FİZİKSEL Turkiye_20gb_30gun' => '330',
+            'TURKTELEKOM_LINE_25gb_30gun' => '440',
+            'TURKTELEKOM_LINE_30gb_30gun' => '480',
+            'FİZİKSEL Turkiye_50gb_30gun' => '590',
+            'FİZİKSEL Turkiye_50gb_180gun' => '2000',
+            'FİZİKSEL Turkiye_100gb_30gun' => '1600',
         ], SimPackage::where('sim_type', 'physical')->where('region', 'local')->where('is_fast', false)->whereNotNull('supplier_code')->ordered()->pluck('telekomtl_code', 'supplier_code')->all());
         // Tele CARD eSIM packages load from OnlineKart eSIM at telekomtl (2026-11-25)
         $this->assertSame('777', SimPackage::where('supplier_code', 'E-SİM Turkiye_5gb_30gun')->value('telekomtl_code'));
@@ -855,7 +892,7 @@ class SimTwoSuppliersTest extends TestCase
             ->assertDontSee(__('messages.sim_unlinked_title', ['count' => 1]));
         // Only the HIZLI packages depend on kontor86 (telekomtl has no fast product)
         $this->assertSame(
-            SimPackage::active()->where('is_fast', true)->get()->map(fn ($p) => $p->localized_name)->sort()->values()->all(),
+            SimPackage::active()->where('is_fast', true)->get()->map(fn($p) => $p->localized_name)->sort()->values()->all(),
             collect(KontorApiService::overview()['kontor86']['exclusive'])->sort()->values()->all()
         );
         $this->assertCount(5, KontorApiService::overview()['kontor86']['exclusive']);
@@ -874,7 +911,7 @@ class SimTwoSuppliersTest extends TestCase
             'E-SİM Turkiye_20gb_30gun' => ['OnlineKart', '2222'],
             'E-SİM Turkiye_50gb_180gun' => ['OnlineKart', '180180'], // now 49 GB · 180 days (before the 50 GB)
             'E-SİM Turkiye_50gb_30gun' => ['OnlineKart', '5555'],
-        ], $esims->mapWithKeys(fn ($p) => [$p->supplier_code => [$p->telekomtl_tip, $p->telekomtl_code]])->all());
+        ], $esims->mapWithKeys(fn($p) => [$p->supplier_code => [$p->telekomtl_tip, $p->telekomtl_code]])->all());
 
         $tenGb = $esims->firstWhere('supplier_code', 'E-SİM Turkiye_10gb_30gun');
         $this->customer->update(['balance' => 1000]);
@@ -885,8 +922,10 @@ class SimTwoSuppliersTest extends TestCase
             ->assertHasNoErrors();
 
         [$supplier, $request] = $this->sends()->sole();
-        $this->assertSame(['telekomtl', 'Callback', 'OnlineKart', '1111', '5551234567'],
-            [$supplier, $request['operator'], $request['tip'], $request['kontor'], $request['gsmno']]); // customer's mobile, as the team does
+        $this->assertSame(
+            ['telekomtl', 'Callback', 'OnlineKart', '1111', '5551234567'],
+            [$supplier, $request['operator'], $request['tip'], $request['kontor'], $request['gsmno']]
+        ); // customer's mobile, as the team does
         $this->assertSame(SimOrder::API_PROCESSING, SimOrder::sole()->api_status);
     }
 
@@ -933,14 +972,14 @@ class SimTwoSuppliersTest extends TestCase
 
         $order = app(SimOrderService::class)->placeOrder($this->customer, $this->fiveGb->id, '5051234567', null, null, null, 'kontor86');
 
-        $this->assertSame(['kontor86'], $this->sends()->map(fn ($s) => $s[0])->all()); // telekomtl never tried
+        $this->assertSame(['kontor86'], $this->sends()->map(fn($s) => $s[0])->all()); // telekomtl never tried
         $this->assertSame(SimOrder::API_WAITING_BALANCE, $order->fresh()->api_status);   // on hold for kontor86 (2026-12-03)
         $this->assertEquals(730, $this->customer->fresh()->balance);
 
         // Sent again to kontor86 only, even while telekomtl could load it
         $this->send['kontor86'] = 'OK|1|Talebiniz İşleme Alınmıştır.|215.00|12000.0000';
         $this->assertSame(SimOrder::API_PROCESSING, app(SimOrderService::class)->retryWaitingOrder($order->fresh(), false));
-        $this->assertSame(['kontor86', 'kontor86'], $this->sends()->map(fn ($s) => $s[0])->values()->all());
+        $this->assertSame(['kontor86', 'kontor86'], $this->sends()->map(fn($s) => $s[0])->values()->all());
     }
 
     public function test_a_supplier_that_does_not_carry_the_package_cannot_be_chosen(): void
@@ -1100,9 +1139,9 @@ class SimTwoSuppliersTest extends TestCase
         $turkcell = SimPackage::where('network_name', 'Turkcell')->ordered()->get();
         $vodafone = SimPackage::where('network_name', 'Vodafone')->ordered()->get();
         $this->assertSame(['95', '99', '100.01', '100.03', '700.01', '1670'], $turkcell->pluck('telekomtl_code')->all());
-        $this->assertSame([175, 300, 450, 850, 850, 2000], $turkcell->pluck('price')->map(fn ($p) => (int) $p)->all());
+        $this->assertSame([175, 300, 450, 850, 850, 2000], $turkcell->pluck('price')->map(fn($p) => (int) $p)->all());
         $this->assertSame(['200.01', '200.04'], $vodafone->pluck('telekomtl_code')->all());
-        $this->assertSame([300, 500], $vodafone->pluck('price')->map(fn ($p) => (int) $p)->all());
+        $this->assertSame([300, 500], $vodafone->pluck('price')->map(fn($p) => (int) $p)->all());
         foreach ($turkcell->concat($vodafone) as $package) {
             $this->assertSame(['Callback', 'eSIM'], [$package->telekomtl_operator, $package->telekomtl_tip]);
             $this->assertNotNull(SimPackage::findSupplierProduct('telekomtl', 'eSIM', $package->telekomtl_code)); // a real list product
@@ -1177,7 +1216,7 @@ class SimTwoSuppliersTest extends TestCase
         $small = SimPackage::where('network_name', 'Turkcell')->where('validity_days', 30)->whereIn('data_gb', [2, 5])->orderBy('data_gb')->get();
         $this->assertSame([2, 5], $small->pluck('data_gb')->all());
         $this->assertSame(['95', '99'], $small->pluck('telekomtl_code')->all());
-        $this->assertSame([175, 300], $small->pluck('price')->map(fn ($p) => (int) $p)->all());
+        $this->assertSame([175, 300], $small->pluck('price')->map(fn($p) => (int) $p)->all());
         $this->assertSame('باقة Turkcell 2 جيجا - 30 يوم', $small[0]->name_ar);
         $this->assertTrue($small[0]->is_active);
         $this->assertSame('local_turkcell', $small[0]->tabKey());
@@ -1188,8 +1227,13 @@ class SimTwoSuppliersTest extends TestCase
     {
         // Production-like: added by hand as physical, network typed «Türk Telekom» or left empty
         $byName = $this->teacherPackage(10, 30, 320, ['name_ar' => 'باقة ترك تلكوم 10 جيجا - 30 يوم (فيزيائية)', 'name_tr' => 'Vodafone 10 GB', 'network_name' => 'Türk Telekom']);
-        $byProduct = $this->teacherPackage(20, 30, 520, ['name_ar' => 'باقة 20 جيجا', 'name_tr' => 'Paket 20 GB',
-            'telekomtl_operator' => 'Callback', 'telekomtl_tip' => 'eSIM', 'telekomtl_code' => '200.04']); // telekomtl's Vodafone 20 GB
+        $byProduct = $this->teacherPackage(20, 30, 520, [
+            'name_ar' => 'باقة 20 جيجا',
+            'name_tr' => 'Paket 20 GB',
+            'telekomtl_operator' => 'Callback',
+            'telekomtl_tip' => 'eSIM',
+            'telekomtl_code' => '200.04'
+        ]); // telekomtl's Vodafone 20 GB
         $byArabic = $this->teacherPackage(5, 30, 200, ['name_ar' => 'باقة تركسل 5 جيجا', 'name_tr' => 'Paket 5 GB']);
         $ordinary = $this->teacherPackage(30, 30, 550); // «الاستاذ», a Türk Telekom line
 
@@ -1226,7 +1270,7 @@ class SimTwoSuppliersTest extends TestCase
     {
         // Smallest first everywhere, whatever «ترتيب العرض» says (it only breaks ties)
         $this->fiveGb->update(['sort_order' => 999]);
-        $turkcellSizes = SimPackage::where('network_name', 'Turkcell')->ordered()->get()->map(fn ($p) => $p->data_gb . '/' . $p->validity_days)->all();
+        $turkcellSizes = SimPackage::where('network_name', 'Turkcell')->ordered()->get()->map(fn($p) => $p->data_gb . '/' . $p->validity_days)->all();
         $this->assertSame(['2/30', '5/30', '10/30', '20/30', '20/90', '50/30'], $turkcellSizes);
         $lines = SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('is_fast', false)->ordered()->pluck('data_gb')->all();
         $this->assertSame([5, 10, 20, 25, 30, 50, 50, 100], $lines);

@@ -102,9 +102,9 @@ class SimPackagesTest extends TestCase
         // Turkey physical lines are shown as «Türk Telekom» (owner, 2026-12-01); the fast ones stay Tele CARD
         $this->assertSame(8, SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('network_name', 'Türk Telekom')->count()); // + 25 / 30 GB (2026-12-03)
         $this->assertSame(3, SimPackage::where('region', 'europe')->where('network_name', 'eSIM')->count());
-        $this->assertSame([270, 350, 550, 600, 600, 900, 1100, 1400], SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('is_fast', false)->ordered()->pluck('price')->map(fn ($p) => (int) $p)->all());
-        $this->assertSame([350, 400, 550, 1200, 900], SimPackage::where('region', 'local')->where('sim_type', 'esim')->where('network_name', 'Tele CARD')->ordered()->pluck('price')->map(fn ($p) => (int) $p)->all());
-        $this->assertSame([500, 750, 1000], SimPackage::where('region', 'europe')->ordered()->pluck('price')->map(fn ($p) => (int) $p)->all());
+        $this->assertSame([270, 350, 550, 600, 600, 900, 1100, 1400], SimPackage::where('region', 'local')->where('sim_type', 'physical')->where('is_fast', false)->ordered()->pluck('price')->map(fn($p) => (int) $p)->all());
+        $this->assertSame([350, 400, 550, 1200, 900], SimPackage::where('region', 'local')->where('sim_type', 'esim')->where('network_name', 'Tele CARD')->ordered()->pluck('price')->map(fn($p) => (int) $p)->all());
+        $this->assertSame([500, 750, 1000], SimPackage::where('region', 'europe')->ordered()->pluck('price')->map(fn($p) => (int) $p)->all());
     }
 
     public function test_order_deducts_balance_logs_transaction_and_notifies_managers(): void
@@ -338,7 +338,7 @@ class SimPackagesTest extends TestCase
     {
         $package = $this->package(270);
         $screen = Livewire::actingAs($this->customer)->test(BuyPackage::class);
-        $order = fn () => $screen->call('selectPackage', $package->id)->set('phoneNumber', '51234567')->call('placeOrder');
+        $order = fn() => $screen->call('selectPackage', $package->id)->set('phoneNumber', '51234567')->call('placeOrder');
 
         $order()->assertHasNoErrors();
         $first = SimOrder::sole();
@@ -607,7 +607,7 @@ class SimPackagesTest extends TestCase
             ->assertSee(__('messages.sim_public_check_button', [], 'ar'))
             ->assertDontSee('esimqrcode')
             ->assertDontSee('<iframe', false)
-            ->assertSee('https://wa.me/905392065497?text=' . rawurlencode(__('messages.sim_public_whatsapp_text', [], 'ar')), false)
+            ->assertSee('https://wa.me/905825516071?text=' . rawurlencode(__('messages.sim_public_whatsapp_text', [], 'ar')), false)
             ->assertSee('href="' . route('login') . '"', false)
             ->assertDontSee('270 ₺');                                                          // wholesale prices stay private
     }
@@ -617,10 +617,17 @@ class SimPackagesTest extends TestCase
     {
         config(['services.sim.balance_api_url' => 'https://supplier.test/api/esim/query']);
         Http::fake([
-            'supplier.test/api/esim/query?lookup=8912345' => Http::response(['status' => 'OK', 'usage' => [
-                'packageName' => 'Tele CARD 20GB', 'totalDataMB' => 20480, 'remainingDataMB' => 5120, 'daysRemaining' => 12,
-                'panel' => 'secret-panel.example', 'iccid' => '8990011122233344',
-            ]]),
+            'supplier.test/api/esim/query?lookup=8912345' => Http::response([
+                'status' => 'OK',
+                'usage' => [
+                    'packageName' => 'Tele CARD 20GB',
+                    'totalDataMB' => 20480,
+                    'remainingDataMB' => 5120,
+                    'daysRemaining' => 12,
+                    'panel' => 'secret-panel.example',
+                    'iccid' => '8990011122233344',
+                ]
+            ]),
             'supplier.test/api/esim/query?lookup=0000000' => Http::response(['error' => 'Siparis bulunamadi'], 404),
             'supplier.test/*' => Http::response('oops', 500),
         ]);
@@ -634,7 +641,7 @@ class SimPackagesTest extends TestCase
             ->assertDontSee('supplier.test')->assertDontSee('secret-panel')->assertDontSee('8990011122233344');
         $this->assertSame(['package', 'total_mb', 'remaining_mb', 'days'], array_keys($page->get('result')));
         $this->assertStringNotContainsString('supplier.test', json_encode($page->snapshot));
-        Http::assertSent(fn (Request $r) => $r->url() === 'https://supplier.test/api/esim/query?lookup=8912345');
+        Http::assertSent(fn(Request $r) => $r->url() === 'https://supplier.test/api/esim/query?lookup=8912345');
 
         // The supplier's own wording never reaches the page
         Livewire::test(SimBalance::class)->set('code', '0000000')->call('check')
@@ -712,8 +719,11 @@ class SimPackagesTest extends TestCase
         });
 
         // Admins still get the in-app (bell) notification, but nothing goes to Telegram
-        Notification::assertSentTo([$this->admin, $secondManager], NewSimOrderNotification::class,
-            fn ($notification, $channels) => $channels === ['database']);
+        Notification::assertSentTo(
+            [$this->admin, $secondManager],
+            NewSimOrderNotification::class,
+            fn($notification, $channels) => $channels === ['database']
+        );
     }
 
     public function test_group_message_short_package_names_and_copy_value(): void

@@ -38,7 +38,7 @@ class Agency extends Model
     protected static function booted(): void
     {
         // A new owner pays the agency's special wholesale prices from now on
-        static::saved(fn () => \App\Support\AgentWholesale::forget());
+        static::saved(fn() => \App\Support\AgentWholesale::forget());
     }
 
     public function users(): HasMany
@@ -61,7 +61,7 @@ class Agency extends Model
     /** The agency's users, without its owner */
     public function members(): HasMany
     {
-        return $this->users()->when($this->owner_user_id, fn ($q) => $q->where('id', '!=', $this->owner_user_id));
+        return $this->users()->when($this->owner_user_id, fn($q) => $q->where('id', '!=', $this->owner_user_id));
     }
 
     /**
@@ -73,7 +73,7 @@ class Agency extends Model
         return __('messages.agency_account_unavailable', ['agency' => $this->name, 'phone' => '+' . $this->whatsapp]);
     }
 
-    /** "+90 539 206 54 97", "0539…" → "905392065497" (wa.me format); null when empty */
+    /** "+90 582 551 60 71", "0539…" → "905825516071" (wa.me format); null when empty */
     public static function normalizeWhatsapp(?string $number): ?string
     {
         $digits = preg_replace('/\D+/', '', (string) $number);
@@ -138,7 +138,7 @@ class Agency extends Model
     {
         $rgb = static::rgbOf($this->color);
 
-        return $rgb ? static::shades(array_map(fn ($c) => $c * (1 - self::ACCENT_DEPTH), $rgb)) : [];
+        return $rgb ? static::shades(array_map(fn($c) => $c * (1 - self::ACCENT_DEPTH), $rgb)) : [];
     }
 
     /** "--brand-50:…;--accent-50:…" for :root, so every primary-* / accent-* class takes the agency's color */
@@ -169,7 +169,7 @@ class Agency extends Model
         foreach (self::SHADES as $shade => $mix) {
             $target = $mix >= 0 ? 255 : 0;
             $weight = abs($mix);
-            $shades[$shade] = implode(' ', array_map(fn ($c) => (int) round($c + ($target - $c) * $weight), $rgb));
+            $shades[$shade] = implode(' ', array_map(fn($c) => (int) round($c + ($target - $c) * $weight), $rgb));
         }
 
         return $shades;
@@ -183,8 +183,8 @@ class Agency extends Model
     public function paymentMethods(): array
     {
         return collect($this->payment_methods ?? [])
-            ->map(fn ($m) => static::cleanPaymentMethod((array) $m))
-            ->filter(fn ($m) => $m['name'] !== '')
+            ->map(fn($m) => static::cleanPaymentMethod((array) $m))
+            ->filter(fn($m) => $m['name'] !== '')
             ->take(self::MAX_PAYMENT_METHODS)
             ->values()
             ->all();

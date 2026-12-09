@@ -55,8 +55,10 @@ class AgencyBrandTest extends TestCase
         $this->theirs->assignRole('Customer');
 
         config([
-            'services.kontor.dealer_code' => null, 'services.kontor.password' => null,
-            'services.telekomtl.dealer_code' => null, 'services.telekomtl.password' => null,
+            'services.kontor.dealer_code' => null,
+            'services.kontor.password' => null,
+            'services.telekomtl.dealer_code' => null,
+            'services.telekomtl.password' => null,
             'whatsapp.providers.wakeel.api_key' => 'test-key',
         ]);
         Http::preventStrayRequests();
@@ -82,8 +84,8 @@ class AgencyBrandTest extends TestCase
         $this->assertFalse($this->theirs->fresh()->isAvailable());
         $this->assertTrue($this->ours->fresh()->isAvailable());
 
-        $this->assertSame('905392065497', Agency::normalizeWhatsapp('+90 539 206 54 97'));
-        $this->assertSame('905392065497', Agency::normalizeWhatsapp('0539 206 54 97'));
+        $this->assertSame('905825516071', Agency::normalizeWhatsapp('+90 582 551 60 71'));
+        $this->assertSame('905825516071', Agency::normalizeWhatsapp('0582 551 60 71'));
     }
 
     public function test_agency_link_sets_the_brand_for_guests(): void
@@ -99,7 +101,7 @@ class AgencyBrandTest extends TestCase
             ->assertSee('login?a=mohammed', false);
 
         // The shared balance-check link carries the agency: its WhatsApp, not ours
-        $this->get('/ar/sim-balance?a=mohammed')->assertOk()->assertSee('wa.me/905551112233', false)->assertDontSee('905392065497');
+        $this->get('/ar/sim-balance?a=mohammed')->assertOk()->assertSee('wa.me/905551112233', false)->assertDontSee('905825516071');
     }
 
     /** (owner, 2026-12-05) Our main address /login always shows ours, even on a browser an agency's user used */
@@ -117,7 +119,7 @@ class AgencyBrandTest extends TestCase
         $this->get('/login?a=mohammed')->assertSee('agency-logo', false)->assertSee('--brand-600', false);
         Brand::forgetCache();
         $this->withCookie(Brand::COOKIE, 'mohammed')->get('/forgot-password')
-            ->assertOk()->assertSee('wa.me/905392065497', false)->assertDontSee('905551112233');
+            ->assertOk()->assertSee('wa.me/905825516071', false)->assertDontSee('905551112233');
 
         // … it only sends him back to his agency's sign-in page when his session has ended
         $this->withCookie(Brand::COOKIE, 'mohammed')->get('/ar/sims')->assertRedirect('/login?a=mohammed');
@@ -127,8 +129,10 @@ class AgencyBrandTest extends TestCase
 
     public function test_a_livewire_update_keeps_the_agency_of_the_page_it_came_from(): void
     {
-        $update = fn (string $referer) => $this->app->instance('request', \Illuminate\Http\Request::create(
-            '/livewire/update', 'POST', server: ['HTTP_X_LIVEWIRE' => '1', 'HTTP_REFERER' => $referer]
+        $update = fn(string $referer) => $this->app->instance('request', \Illuminate\Http\Request::create(
+            '/livewire/update',
+            'POST',
+            server: ['HTTP_X_LIVEWIRE' => '1', 'HTTP_REFERER' => $referer]
         ));
 
         $update('http://localhost/ar/sim-balance?a=mohammed');
@@ -178,11 +182,11 @@ class AgencyBrandTest extends TestCase
 
         $this->assertEquals(270, $order->price);                              // same price
         $this->assertEquals(730, $this->theirs->fresh()->balance);            // his own balance, topped up by us
-        $message = (string) Http::recorded(fn (Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->last()[0]['message'];
+        $message = (string) Http::recorded(fn(Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->last()[0]['message'];
         $this->assertStringContainsString('🏷️ الوكالة: محمد للاتصالات', $message);
 
         app(SimOrderService::class)->placeOrder($this->ours, $package->id, '5051234568');
-        $message = (string) Http::recorded(fn (Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->last()[0]['message'];
+        $message = (string) Http::recorded(fn(Request $r) => str_contains($r->url(), 'provider.wakeel.cc'))->last()[0]['message'];
         $this->assertStringNotContainsString('🏷️', $message);
     }
 
