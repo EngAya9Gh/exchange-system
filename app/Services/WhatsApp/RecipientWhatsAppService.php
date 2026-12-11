@@ -103,7 +103,7 @@ class RecipientWhatsAppService
      * - Local Egyptian with 0: 01018496164 -> 201018496164
      * - Local Egyptian without 0: 1018496164 -> 201018496164
      * - International Egypt with + or 00: +201018496164 / 00201018496164 -> 201018496164
-     * - Local Turkish: 05825516071 -> 905825516071
+     * - Local Turkish: 05825516071 -> +306945232316
      * - Other international numbers: strips leading 00 / +
      *
      * @param string $phone

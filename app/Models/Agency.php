@@ -73,7 +73,7 @@ class Agency extends Model
         return __('messages.agency_account_unavailable', ['agency' => $this->name, 'phone' => '+' . $this->whatsapp]);
     }
 
-    /** "+90 582 551 60 71", "0539…" → "905825516071" (wa.me format); null when empty */
+    /** "++30 694 523 2316", "0539…" → "+306945232316" (wa.me format); null when empty */
     public static function normalizeWhatsapp(?string $number): ?string
     {
         $digits = preg_replace('/\D+/', '', (string) $number);
