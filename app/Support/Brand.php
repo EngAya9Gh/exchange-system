@@ -19,7 +19,8 @@ class Brand
 {
     public const COOKIE = 'agency';
     public const DEFAULT_NAME = 'Teacher VC';
-    public const DEFAULT_WHATSAPP = '+306945232316';
+    /** wa.me digits: country code + number, no "+" (Greece, +30 694 523 2316, since 2026-12-11) */
+    public const DEFAULT_WHATSAPP = '306945232316';
 
     protected static array $bySlug = [];
 

@@ -84,8 +84,9 @@ class AgencyBrandTest extends TestCase
         $this->assertFalse($this->theirs->fresh()->isAvailable());
         $this->assertTrue($this->ours->fresh()->isAvailable());
 
-        $this->assertSame('+306945232316', Agency::normalizeWhatsapp('+90 582 551 60 71'));
-        $this->assertSame('+306945232316', Agency::normalizeWhatsapp('0582 551 60 71'));
+        $this->assertSame('905392065497', Agency::normalizeWhatsapp('+90 539 206 54 97'));
+        $this->assertSame('905392065497', Agency::normalizeWhatsapp('0539 206 54 97'));
+        $this->assertSame('306945232316', Agency::normalizeWhatsapp('+30 694 523 2316')); // a Greek number (ours since 2026-12-11)
     }
 
     public function test_agency_link_sets_the_brand_for_guests(): void
@@ -101,7 +102,7 @@ class AgencyBrandTest extends TestCase
             ->assertSee('login?a=mohammed', false);
 
         // The shared balance-check link carries the agency: its WhatsApp, not ours
-        $this->get('/ar/sim-balance?a=mohammed')->assertOk()->assertSee('wa.me/905551112233', false)->assertDontSee('+306945232316');
+        $this->get('/ar/sim-balance?a=mohammed')->assertOk()->assertSee('wa.me/905551112233', false)->assertDontSee('306945232316');
     }
 
     /** (owner, 2026-12-05) Our main address /login always shows ours, even on a browser an agency's user used */
@@ -119,7 +120,7 @@ class AgencyBrandTest extends TestCase
         $this->get('/login?a=mohammed')->assertSee('agency-logo', false)->assertSee('--brand-600', false);
         Brand::forgetCache();
         $this->withCookie(Brand::COOKIE, 'mohammed')->get('/forgot-password')
-            ->assertOk()->assertSee('wa.me/+306945232316', false)->assertDontSee('905551112233');
+            ->assertOk()->assertSee('wa.me/306945232316', false)->assertDontSee('905551112233');
 
         // … it only sends him back to his agency's sign-in page when his session has ended
         $this->withCookie(Brand::COOKIE, 'mohammed')->get('/ar/sims')->assertRedirect('/login?a=mohammed');

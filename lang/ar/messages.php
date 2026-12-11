@@ -1200,4 +1200,12 @@ return [
     'agency_panel_stopped_title' => 'الوكالة متوقفة حالياً',
     'agency_panel_stopped_body' => 'مستخدمو الوكالة لا يستطيعون الدخول أو الطلب حتى إعادة تفعيلها من الإدارة. حسابك يعمل كالمعتاد، ولا يُحذف شيء من الوكالة.',
 
+    // «رمز الصفحة» on the public balance page (2026-12-11)
+    'sim_public_share_title' => 'رمز الصفحة',
+    'sim_public_share_desc' => 'بمسح الرمز بكاميرا الموبايل تنفتح هذه الصفحة مباشرة، وينفع للطباعة في المحل.',
+    'sim_public_share_download' => 'تحميل الرمز',
+    'sim_public_share_copy' => 'نسخ الرابط',
+    'sim_public_share_copied' => 'تم النسخ ✓',
+    'sim_public_share_alt' => 'رمز QR لصفحة تفقد الرصيد',
+
 ];

@@ -1199,4 +1199,12 @@ return [
     'agency_panel_stopped_title' => 'Bayilik şu an durduruldu',
     'agency_panel_stopped_body' => 'Bayiliğin kullanıcıları, yönetim yeniden etkinleştirene kadar giriş yapamaz ve sipariş veremez. Hesabınız her zamanki gibi çalışır ve bayilikten hiçbir şey silinmez.',
 
+    // «رمز الصفحة» on the public balance page (2026-12-11)
+    'sim_public_share_title' => 'Sayfanın kodu',
+    'sim_public_share_desc' => 'Kod telefon kamerasıyla okutulunca bu sayfa doğrudan açılır; dükkânda çıktı almak için de uygundur.',
+    'sim_public_share_download' => 'Kodu indir',
+    'sim_public_share_copy' => 'Linki kopyala',
+    'sim_public_share_copied' => 'Kopyalandı ✓',
+    'sim_public_share_alt' => 'Kota sorgulama sayfasının QR kodu',
+
 ];

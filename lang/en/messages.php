@@ -1200,4 +1200,12 @@ return [
     'agency_panel_stopped_title' => 'The agency is stopped for now',
     'agency_panel_stopped_body' => 'The agency\'s users cannot log in or order until the administration enables it again. Your own account works as usual, and nothing of the agency is deleted.',
 
+    // «رمز الصفحة» on the public balance page (2026-12-11)
+    'sim_public_share_title' => 'Page code',
+    'sim_public_share_desc' => 'Scanning the code with a phone camera opens this page directly; it is also good for printing in the shop.',
+    'sim_public_share_download' => 'Download the code',
+    'sim_public_share_copy' => 'Copy the link',
+    'sim_public_share_copied' => 'Copied ✓',
+    'sim_public_share_alt' => 'QR code of the balance check page',
+
 ];

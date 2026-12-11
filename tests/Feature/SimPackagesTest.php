@@ -607,7 +607,7 @@ class SimPackagesTest extends TestCase
             ->assertSee(__('messages.sim_public_check_button', [], 'ar'))
             ->assertDontSee('esimqrcode')
             ->assertDontSee('<iframe', false)
-            ->assertSee('https://wa.me/+306945232316?text=' . rawurlencode(__('messages.sim_public_whatsapp_text', [], 'ar')), false)
+            ->assertSee('https://wa.me/306945232316?text=' . rawurlencode(__('messages.sim_public_whatsapp_text', [], 'ar')), false)
             ->assertSee('href="' . route('login') . '"', false)
             ->assertDontSee('270 ₺');                                                          // wholesale prices stay private
     }

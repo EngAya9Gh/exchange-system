@@ -42,7 +42,20 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {{-- Our own form, answered through our server: the page never loads or names the supplier --}}
-            <section class="lg:col-span-2 lg:order-2">
+            <section class="lg:col-span-2 lg:order-2 space-y-6">
+                {{-- How to: three steps in one row above the search --}}
+                <div class="bg-white/5 border border-white/10 rounded-[28px] p-5 sm:p-6 backdrop-blur-md">
+                    <h2 class="text-lg font-black text-white mb-4">{{ __('messages.sim_public_how') }}</h2>
+                    <ol class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                        @foreach(['sim_public_step1', 'sim_public_step2', 'sim_public_step3'] as $i => $step)
+                            <li class="flex items-start gap-3 sm:flex-col sm:gap-2 sm:rounded-2xl sm:bg-white/5 sm:p-4">
+                                <span class="shrink-0 w-7 h-7 rounded-full bg-primary-500 text-white text-sm font-black flex items-center justify-center">{{ $i + 1 }}</span>
+                                <span class="text-sm text-slate-300 leading-relaxed pt-0.5 sm:pt-0">{{ __("messages.{$step}") }}</span>
+                            </li>
+                        @endforeach
+                    </ol>
+                </div>
+
                 <div class="bg-white rounded-[28px] shadow-2xl p-6 sm:p-8 text-slate-800">
                     <form wire:submit="check" class="space-y-4">
                         <label for="sim-code" class="block text-sm font-black text-slate-700">{{ __('messages.sim_public_code_label') }}</label>
@@ -96,20 +109,8 @@
                 </div>
             </section>
 
-            {{-- How to + call to action --}}
+            {{-- Call to action + the page's code (the how-to sits above the search, 2026-12-11: a balanced page, the code higher) --}}
             <aside class="lg:order-1 space-y-6">
-                <div class="bg-white/5 border border-white/10 rounded-[28px] p-6 backdrop-blur-md">
-                    <h2 class="text-lg font-black text-white mb-5">{{ __('messages.sim_public_how') }}</h2>
-                    <ol class="space-y-4">
-                        @foreach(['sim_public_step1', 'sim_public_step2', 'sim_public_step3'] as $i => $step)
-                            <li class="flex items-start gap-3">
-                                <span class="shrink-0 w-7 h-7 rounded-full bg-primary-500 text-white text-sm font-black flex items-center justify-center">{{ $i + 1 }}</span>
-                                <span class="text-sm text-slate-300 leading-relaxed pt-0.5">{{ __("messages.{$step}") }}</span>
-                            </li>
-                        @endforeach
-                    </ol>
-                </div>
-
                 <div class="rounded-[28px] p-6 bg-gradient-to-br from-primary-600 to-accent-500 shadow-xl">
                     <h2 class="text-lg font-black text-white">{{ __('messages.sim_public_buy_title') }}</h2>
                     <p class="text-sm text-white/85 mt-2 leading-relaxed">{{ __('messages.sim_public_buy_desc') }}</p>
@@ -119,6 +120,36 @@
                         {{ __('messages.sim_public_whatsapp') }}
                     </a>
                 </div>
+
+                {{-- «رمز الصفحة» (2026-12-11): scanning it opens this page (public/qrcode_sim_balance_{ar,tr}.png, made for
+                     vcmoneytransfer.com). Ours only: on an agency's link the page shows the agency's number, so no code of ours. --}}
+                @php $qrFile = 'qrcode_sim_balance_' . app()->getLocale() . '.png'; @endphp
+                @if(!\App\Support\Brand::agency() && is_file(public_path($qrFile)))
+                    <div class="bg-white/5 border border-white/10 rounded-[28px] p-6 backdrop-blur-md" x-data="{ copied: false }">
+                        <h2 class="text-lg font-black text-white">{{ __('messages.sim_public_share_title') }}</h2>
+                        <p class="text-sm text-slate-300 mt-2 leading-relaxed">{{ __('messages.sim_public_share_desc') }}</p>
+                        <div class="mt-5 flex items-center gap-4">
+                            <div class="relative shrink-0 w-40 h-40 rounded-2xl bg-white p-1.5 shadow-lg">
+                                <img src="{{ asset($qrFile) }}" alt="{{ __('messages.sim_public_share_alt') }}" width="1100" height="1100" loading="lazy"
+                                    class="w-full h-full" style="image-rendering: pixelated">
+                                <span class="absolute inset-0 m-auto w-10 h-10 rounded-xl bg-white p-1 shadow" aria-hidden="true">
+                                    <img src="{{ asset('logo.png?v=2') }}" alt="" class="w-full h-full object-contain">
+                                </span>
+                            </div>
+                            <div class="flex-1 min-w-0 flex flex-col gap-2">
+                                <a href="{{ asset($qrFile) }}" download="qr-sim-balance-{{ app()->getLocale() }}.png"
+                                    class="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-sm font-bold transition">
+                                    ⬇️ {{ __('messages.sim_public_share_download') }}
+                                </a>
+                                <button type="button" @click="navigator.clipboard.writeText(@js(route('sims.balance'))); copied = true; setTimeout(() => copied = false, 2000)"
+                                    class="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-sm font-bold transition">
+                                    <span x-show="!copied">🔗 {{ __('messages.sim_public_share_copy') }}</span>
+                                    <span x-show="copied" style="display: none">{{ __('messages.sim_public_share_copied') }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                @endif
             </aside>
         </div>
     </main>
